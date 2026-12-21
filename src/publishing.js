@@ -21,8 +21,21 @@ export function buildReleaseSnapshot(rows) {
   return snapshot;
 }
 
-// Creates a versioned, immutable snapshot. This deliberately prepares a release;
-// a separate publishing adapter must deploy it before public traffic is switched.
+export function collectReleaseAssetIds(snapshot) {
+  const content = typeof snapshot === "string" ? JSON.parse(snapshot) : snapshot;
+  const site = content?.site ?? {};
+  const products = Array.isArray(content?.products) ? content.products : [];
+  const values = [site.logoAssetId, site.heroAssetId, ...(Array.isArray(site.galleryAssetIds) ? site.galleryAssetIds : []),
+    ...products.map(product => product?.imageAssetId)];
+  const ids = [...new Set(values.filter(value => value !== undefined && value !== null && value !== ""))];
+  if (ids.some(id => typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id))) {
+    throw Object.assign(new Error("One or more selected images are invalid. Re-select the images and try again."), { status: 400, code: "INVALID_RELEASE_ASSET" });
+  }
+  return ids;
+}
+
+// Creates a versioned, immutable snapshot and captures the exact image objects
+// it references. Published releases never depend on mutable media-library rows.
 export async function prepareWebsiteRelease(db, input) {
   const { tenantId, websiteId, userId, expectedVersion } = input ?? {};
   if (![tenantId, websiteId, userId].every(value => typeof value === "string" && value.length > 0) ||
@@ -42,29 +55,48 @@ export async function prepareWebsiteRelease(db, input) {
     "SELECT content_key, content_json FROM site_content WHERE tenant_id = ? AND website_id = ? ORDER BY content_key"
   ).bind(tenantId, websiteId).all();
   const snapshot = buildReleaseSnapshot(rows.results ?? []);
+  const assetIds = collectReleaseAssetIds(snapshot);
+  if (assetIds.length) {
+    const placeholders = assetIds.map(() => "?").join(",");
+    const assets = await db.prepare(
+      `SELECT id FROM media_assets WHERE tenant_id = ? AND website_id = ? AND deleted_at IS NULL AND id IN (${placeholders})`
+    ).bind(tenantId, websiteId, ...assetIds).all();
+    if ((assets.results ?? []).length !== assetIds.length) {
+      throw Object.assign(new Error("An image selected for this website is no longer available. Remove it or choose another image before preparing a release."), { status: 409, code: "RELEASE_ASSET_UNAVAILABLE" });
+    }
+  }
+
   const latest = await db.prepare(
     "SELECT COALESCE(MAX(release_number), 0) AS latest FROM website_releases WHERE tenant_id = ? AND website_id = ?"
   ).bind(tenantId, websiteId).first();
   const releaseNumber = (latest?.latest ?? 0) + 1;
   const releaseId = crypto.randomUUID();
   const now = new Date().toISOString();
-
+  const assetStatements = assetIds.map(assetId => db.prepare(
+    "INSERT INTO website_release_assets (id, tenant_id, website_id, release_id, asset_id, storage_key, mime_type, byte_size, created_at) SELECT ?, ?, ?, ?, m.id, m.storage_key, m.mime_type, m.byte_size, ? FROM media_assets m WHERE m.id = ? AND m.tenant_id = ? AND m.website_id = ? AND m.deleted_at IS NULL AND EXISTS (SELECT 1 FROM website_releases r WHERE r.id = ? AND r.tenant_id = ? AND r.website_id = ?)"
+  ).bind(crypto.randomUUID(), tenantId, websiteId, releaseId, now, assetId, tenantId, websiteId, releaseId, tenantId, websiteId));
+  const assetCountGuard = assetIds.length
+    ? `AND (SELECT COUNT(*) FROM media_assets WHERE tenant_id = ? AND website_id = ? AND deleted_at IS NULL AND id IN (${assetIds.map(() => "?").join(",")})) = ?`
+    : "";
+  const releaseBind = [releaseId, tenantId, websiteId, releaseNumber, expectedVersion, snapshot, userId, now, tenantId, websiteId, expectedVersion,
+    ...(assetIds.length ? [tenantId, websiteId, ...assetIds, assetIds.length] : [])];
   const results = await db.batch([
     db.prepare(
-      "INSERT INTO website_releases (id, tenant_id, website_id, release_number, content_version, snapshot_json, status, created_by, created_at) SELECT ?, ?, ?, ?, ?, ?, 'prepared', ?, ? WHERE EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND content_version = ?)"
-    ).bind(releaseId, tenantId, websiteId, releaseNumber, expectedVersion, snapshot, userId, now, tenantId, websiteId, expectedVersion),
+      `INSERT INTO website_releases (id, tenant_id, website_id, release_number, content_version, snapshot_json, status, created_by, created_at) SELECT ?, ?, ?, ?, ?, ?, 'prepared', ?, ? WHERE EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND content_version = ?) ${assetCountGuard}`
+    ).bind(...releaseBind),
+    ...assetStatements,
     db.prepare(
       "INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'release.prepared', 'website_release', ?, ? WHERE EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ?)"
-    ).bind(crypto.randomUUID(), tenantId, userId, releaseId, JSON.stringify({ releaseNumber, contentVersion: expectedVersion }), releaseId, tenantId, websiteId)
+    ).bind(crypto.randomUUID(), tenantId, userId, releaseId, JSON.stringify({ releaseNumber, contentVersion: expectedVersion, assetCount: assetIds.length }), releaseId, tenantId, websiteId)
   ]);
 
-  if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1) {
-    throw Object.assign(new Error("The release could not be prepared. Reload the website and try again."), { status: 409, code: "RELEASE_PREPARE_FAILED" });
+  if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1 ||
+      assetStatements.some((_, index) => results[index + 1]?.meta?.changes !== 1)) {
+    throw Object.assign(new Error("The release could not be prepared. Reload the website and check its selected images."), { status: 409, code: "RELEASE_PREPARE_FAILED" });
   }
 
-  return { releaseId, releaseNumber, contentVersion: expectedVersion, status: "prepared" };
+  return { releaseId, releaseNumber, contentVersion: expectedVersion, status: "prepared", assetCount: assetIds.length };
 }
-
 
 export async function listWebsiteReleases(db, tenantId, websiteId) {
   const rows = await db.prepare(
