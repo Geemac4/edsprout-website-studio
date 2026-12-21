@@ -175,7 +175,7 @@ export async function activateWebsiteRelease(db, media, input) {
     ).bind(now, releaseId, tenantId, websiteId, tenantId, websiteId, releaseId),
     db.prepare(
       "INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, ?, 'website_release', ?, ? WHERE EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'active')"
-    ).bind(crypto.randomUUID(), tenantId, userId, releaseId, JSON.stringify({ releaseNumber: row.release_number, contentVersion: row.content_version }), releaseId, tenantId, websiteId)
+    ) .bind(crypto.randomUUID(), tenantId, userId, restoring ? 'release.restored' : 'release.activated', releaseId, JSON.stringify({ releaseNumber: row.release_number, contentVersion: row.content_version, previousReleaseId: row.current_release_id }), releaseId, tenantId, websiteId)
   ]);
   if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1 || results[2]?.meta?.changes !== 1 || results[3]?.meta?.changes !== 1) {
     throw Object.assign(new Error("The release could not be activated. Refresh the release history and try again."), { status: 409, code: "RELEASE_ACTIVATION_FAILED" });
