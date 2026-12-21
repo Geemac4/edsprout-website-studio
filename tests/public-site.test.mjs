@@ -17,10 +17,10 @@ function publicSiteEnv({ domain = true } = {}) {
                 id: "site-1", tenant_id: "tenant-1", name: "Example Business",
                 status: "published", current_release_id: "release-1", snapshot_json: JSON.stringify(snapshot)
               } : null;
-              if (sql.includes("FROM website_release_assets")) return {
+              if (sql.includes("FROM website_release_assets")) return values[1] === "asset-1" ? {
                 storage_key: "tenant/tenant-1/website/site-1/private-asset",
                 mime_type: "image/png"
-              };
+              } : null;
               return null;
             }
           };
