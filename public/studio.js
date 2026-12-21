@@ -231,7 +231,7 @@ async function loadWebsiteDomains() {
         if (domain.cnameTarget) {
           appendProviderRecord(records, "Point your domain to EdSprout", { type: "CNAME", name: domain.hostname, value: domain.cnameTarget });
           const caveat = document.createElement("p");
-          caveat.textContent = "For a root domain without www, your DNS provider must support ALIAS/ANAME or CNAME flattening. Otherwise connect www and redirect the root domain to it.";
+          caveat.textContent = "EdSprout currently verifies standard CNAME records. For a root domain without www, connect www first and redirect the root domain to it. Automated ALIAS/ANAME and flattened-apex verification will be added separately.";
           records.append(caveat);
         }
         item.append(records);
