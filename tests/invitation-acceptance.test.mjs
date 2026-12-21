@@ -18,7 +18,8 @@ function fakeDb({ invitation = activeInvitation, batchResults } = {}) {
     prepare(sql) {
       return {
         bind(...values) {
-          return {
+          const statement = {
+            sql, values,
             first: async () => {
               calls.push({ type: "first", sql, values });
               if (sql.includes("FROM membership_invitations i JOIN tenants")) return invitation;
@@ -27,6 +28,7 @@ function fakeDb({ invitation = activeInvitation, batchResults } = {}) {
             },
             run: async () => ({ success: true, meta: { changes: 1 } })
           };
+          return statement;
         }
       };
     },
