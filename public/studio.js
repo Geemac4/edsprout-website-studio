@@ -13,6 +13,7 @@ let activeWebsite = null;
 let activeContent = [];
 let activeVersion = 0;
 let canEditWebsite = false;
+let canPublishWebsite = false;
 let mediaAssets = [];
 
 const siteFields = [
@@ -87,6 +88,7 @@ async function openWebsite(workspace, website) {
       catch { throw new Error("This website's saved business information needs attention before it can be edited."); }
     }
     canEditWebsite = ["owner", "admin", "editor"].includes(workspace.role);
+    canPublishWebsite = ["owner", "admin"].includes(workspace.role);
     fillBusinessForm(site);
     renderPages(readDocument("pages", []));
     renderProducts(readDocument("products", []));
@@ -1033,9 +1035,33 @@ async function loadReleaseHistory() {
       const heading = document.createElement("strong"); heading.textContent = "Release " + release.releaseNumber;
       const details = document.createElement("span"); details.textContent = "Content version " + release.contentVersion + " · " + release.status;
       const date = document.createElement("time"); date.textContent = new Date(release.createdAt).toLocaleString();
-      item.append(heading, details, date); list.append(item);
+      item.append(heading, details, date);
+      if (release.status === "prepared" && canPublishWebsite) {
+        const publish = document.createElement("button");
+        publish.type = "button"; publish.className = "secondary-button"; publish.textContent = "Activate release";
+        publish.addEventListener("click", async () => {
+          publish.disabled = true;
+          if (status) status.textContent = "Checking the release and its images before activation…";
+          try {
+            const activatePath = path + "/" + encodeURIComponent(release.id) + "/activate";
+            const result = await fetch(activatePath, { method: "POST", credentials: "same-origin" });
+            const payload = await result.json();
+            if (!result.ok) throw new Error(payload.message || "The release could not be activated.");
+            if (status) status.textContent = "Release " + release.releaseNumber + " is now the active website version. A verified website address is still needed before visitors can reach it.";
+            await loadReleaseHistory();
+          } catch (error) {
+            if (status) status.textContent = error.message || "The release could not be activated.";
+            publish.disabled = false;
+          }
+        });
+        item.append(publish);
+      }
+      list.append(item);
     }
-    if (status) status.textContent = "Prepared releases are saved versions only. None of these releases is public yet.";
+    const active = releases.find(release => release.status === "active");
+    if (status) status.textContent = active
+      ? "Release " + active.releaseNumber + " is the active version. Your website address must be connected before visitors can reach it."
+      : "Prepared releases are saved versions only. Activate one when it is ready.";
   } catch (error) {
     if (status) status.textContent = error.message || "Release history could not be loaded.";
   }
