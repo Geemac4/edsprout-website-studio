@@ -51,4 +51,16 @@ Migration `0008_custom_domains.sql` establishes the tenant-safe domain registry 
 
 The hostname dispatch path is now implemented in the shared Worker: an incoming custom hostname is served only when its domain record is active, its certificate is active, its tenant is active, and its website points to an active release. The public renderer and release-scoped media handler are covered by automated tests.
 
-The following are still not enabled: DNS lookup/ownership verification, Cloudflare API provisioning, custom-domain settings UI, certificate polling, and an EdSprout-provided subdomain flow. The dispatch code cannot serve a real customer domain until a Cloudflare SaaS zone and D1/R2 resources are configured and the hostname provisioning workflow is completed. Do not connect Cloudflare yet.
+The dashboard now allows workspace owners and admins to reserve a custom hostname, receive a one-time DNS TXT challenge, and check ownership through a DNS-over-HTTPS lookup. Challenges expire after seven days; only their SHA-256 hashes are stored. A pending challenge can be cancelled and the hostname released. A successfully verified hostname moves to `pending_provider`, not `active`.
+
+Still not enabled: Cloudflare API provisioning, certificate polling, provider cleanup, and an EdSprout-provided subdomain flow. A verified domain cannot serve a website until Cloudflare for SaaS and D1/R2 resources are configured and provider activation/certificate status are confirmed. Do not connect Cloudflare yet.
+
+
+## Domain dashboard API
+
+- `GET /api/workspaces/{tenantId}/websites/{websiteId}/domains`: list domains for workspace members without exposing verification secrets.
+- `POST /api/workspaces/{tenantId}/websites/{websiteId}/domains`: owner/admin only; reserve a hostname and return its one-time TXT instructions.
+- `POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/verify`: owner/admin only; resolve the TXT record and advance a matching, unexpired challenge to `pending_provider`.
+- `DELETE /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}`: owner/admin only; cancel and delete only a pending DNS challenge. Provider-connected domains require provider cleanup before removal.
+
+A website can have up to five non-removed domain records. The hostname remains globally unique while reserved. The raw verification token is returned only when the challenge is created and is never stored in D1 or returned by the listing API.
