@@ -9,7 +9,7 @@ import { provisionClientWorkspace } from "./client-provisioning.js";
 import { prepareWebsiteRelease, listWebsiteReleases, activateWebsiteRelease } from "./publishing.js";
 import { servePublicWebsite, servePublicReleaseMedia } from "./public-site.js";
 import { isCloudflareConfigured } from "./cloudflare-saas.js";
-import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnverifiedWebsiteDomain, removeWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain } from "./domain-api.js";
+import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain } from "./domain-api.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
