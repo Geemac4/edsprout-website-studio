@@ -25,7 +25,7 @@ export function buildPlatformSubdomainHostname(slug, baseDomain) {
   if (typeof slug !== "string") {
     throw new TypeError("Choose a short website address.");
   }
-  const normalizedSlug = slug.trim().toLowerCase().replace(/\\s+/g, "-").replace(/-+/g, "-");
+  const normalizedSlug = slug.trim().toLowerCase().replace(/\s+/g, "-").replace(/-+/g, "-");
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalizedSlug)) {
     throw new TypeError("Use lowercase letters, numbers and hyphens. Do not start or end with a hyphen.");
   }
