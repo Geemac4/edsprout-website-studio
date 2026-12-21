@@ -66,8 +66,8 @@ test("renders section navigation and safe contact actions", () => {
   assert.match(html, /href="#contact"/);
   assert.match(html, /href="tel:\+2348036601204"/);
   assert.match(html, /href="mailto:hello@example.com"/);
-  assert.match(html, /https:\/\/wa.me\\/2348036601204/);
-  assert.match(html, /https:\/\/instagram.com\\/example/);
+  assert.ok(html.includes("https://wa.me/2348036601204"));
+  assert.ok(html.includes("https://instagram.com/example"));
   assert.match(html, /rel="noopener noreferrer"/);
 });
 
@@ -85,5 +85,5 @@ test("rejects unsafe social URL schemes and malformed contact links", () => {
   assert.doesNotMatch(html, /href="mailto:/);
   assert.doesNotMatch(html, /wa.me/);
   assert.doesNotMatch(html, /javascript:|data:text\/html/);
-  assert.match(html, /https:\/\/youtube.com\\/@example/);
+  assert.ok(html.includes("https://youtube.com/@example"));
 });
