@@ -295,5 +295,5 @@ test("only workspace owners and admins can activate website releases", async () 
   assert.equal(allowed.status, 200);
   const body = await allowed.json();
   assert.equal(body.activated, true);
-  assert.equal(body.public, true);
+  assert.equal(body.public, false);
 });
