@@ -126,6 +126,16 @@
           </form>
           <div id="domain-instructions" class="domain-instructions" hidden></div>
           <div id="domain-list" class="domain-list"><p class="field-hint">Connected domains will appear here.</p></div>
+          <section class="platform-subdomain" id="platform-subdomain" aria-labelledby="platform-subdomain-heading" hidden>
+            <div class="subsection-heading"><div><p class="eyebrow">INCLUDED WEBSITE ADDRESS</p><h4 id="platform-subdomain-heading">Use an EdSprout website address</h4><p>Give your website a simple address hosted by EdSprout. You do not need to buy a domain.</p></div></div>
+            <form id="subdomain-form" class="domain-add-form">
+              <label for="subdomain-slug">Choose your website name</label>
+              <div class="domain-add-row"><input id="subdomain-slug" name="slug" type="text" maxlength="63" placeholder="your-business" autocomplete="off" required><span class="subdomain-suffix" id="subdomain-suffix"></span><button class="primary-button" id="save-subdomain" type="submit">Save address</button></div>
+              <p class="field-hint">Use lowercase letters, numbers and hyphens. You can connect your own domain separately.</p>
+            </form>
+            <p class="release-status" id="subdomain-status" role="status" aria-live="polite">Your EdSprout website address will appear here.</p>
+            <div class="subdomain-current" id="subdomain-current" hidden><a id="subdomain-link" href="#" target="_blank" rel="noopener noreferrer"></a><button class="remove-button" id="remove-subdomain" type="button">Remove address</button></div>
+          </section>
         </section>
         <form id="business-info-form">
           <div class="form-grid">
