@@ -6,7 +6,7 @@ import { betterAuth } from "better-auth";
 export function createAuth(env) {
   const baseURLValue = typeof env?.APP_BASE_URL === "string" ? env.APP_BASE_URL.replace(/\/$/, "") : "";
   const secureOrigin = baseURLValue.startsWith("https://");
-  const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\\d+)?$/.test(baseURLValue);
+  const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(baseURLValue);
   if (!env?.DB || typeof env.DB.prepare !== "function" ||
       typeof env.BETTER_AUTH_SECRET !== "string" || env.BETTER_AUTH_SECRET.length < 32 ||
       (!secureOrigin && !localOrigin)) {
