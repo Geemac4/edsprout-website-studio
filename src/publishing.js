@@ -67,10 +67,7 @@ export async function prepareWebsiteRelease(db, input) {
     }
   }
 
-  const latest = await db.prepare(
-    "SELECT COALESCE(MAX(release_number), 0) AS latest FROM website_releases WHERE tenant_id = ? AND website_id = ?"
-  ).bind(tenantId, websiteId).first();
-  const releaseNumber = (latest?.latest ?? 0) + 1;
+  const releaseId = crypto.randomUUID();
   const releaseId = crypto.randomUUID();
   const now = new Date().toISOString();
   const assetStatements = assetIds.map(assetId => db.prepare(
@@ -79,16 +76,17 @@ export async function prepareWebsiteRelease(db, input) {
   const assetCountGuard = assetIds.length
     ? `AND (SELECT COUNT(*) FROM media_assets WHERE tenant_id = ? AND website_id = ? AND deleted_at IS NULL AND id IN (${assetIds.map(() => "?").join(",")})) = ?`
     : "";
-  const releaseBind = [releaseId, tenantId, websiteId, releaseNumber, expectedVersion, snapshot, userId, now, tenantId, websiteId, expectedVersion,
+  const releaseBind = [releaseId, tenantId, websiteId, expectedVersion, snapshot, userId, now, tenantId, websiteId, expectedVersion,
     ...(assetIds.length ? [tenantId, websiteId, ...assetIds, assetIds.length] : [])];
   const results = await db.batch([
     db.prepare(
-      `INSERT INTO website_releases (id, tenant_id, website_id, release_number, content_version, snapshot_json, status, created_by, created_at) SELECT ?, ?, ?, ?, ?, ?, 'prepared', ?, ? WHERE EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND content_version = ?) ${assetCountGuard}`
-    ).bind(...releaseBind),
+      `INSERT INTO website_releases (id, tenant_id, website_id, release_number, content_version, snapshot_json, status, created_by, created_at) SELECT ?, ?, ?, COALESCE((SELECT MAX(release_number) FROM website_releases WHERE tenant_id = ? AND website_id = ?), 0) + 1, ?, ?, 'prepared', ?, ? WHERE EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND content_version = ?) ${assetCountGuard}`
+    ).bind(releaseId, tenantId, websiteId, tenantId, websiteId, expectedVersion, snapshot, userId, now, tenantId, websiteId, expectedVersion,
+      ...(assetIds.length ? [tenantId, websiteId, ...assetIds, assetIds.length] : [])),
     ...assetStatements,
     db.prepare(
       "INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'release.prepared', 'website_release', ?, ? WHERE EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ?)"
-    ).bind(crypto.randomUUID(), tenantId, userId, releaseId, JSON.stringify({ releaseNumber, contentVersion: expectedVersion, assetCount: assetIds.length }), releaseId, tenantId, websiteId)
+    ).bind(crypto.randomUUID(), tenantId, userId, releaseId, JSON.stringify({ contentVersion: expectedVersion, assetCount: assetIds.length }), releaseId, tenantId, websiteId)
   ]);
 
   if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1 ||
@@ -96,7 +94,13 @@ export async function prepareWebsiteRelease(db, input) {
     throw Object.assign(new Error("The release could not be prepared. Reload the website and check its selected images."), { status: 409, code: "RELEASE_PREPARE_FAILED" });
   }
 
-  return { releaseId, releaseNumber, contentVersion: expectedVersion, status: "prepared", assetCount: assetIds.length };
+  const created = await db.prepare(
+    "SELECT release_number FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ?"
+  ).bind(releaseId, tenantId, websiteId).first();
+  if (!created) {
+    throw Object.assign(new Error("The release was saved but its assigned number could not be confirmed. Refresh the release history."), { status: 503, code: "RELEASE_NUMBER_UNAVAILABLE" });
+  }
+  return { releaseId, releaseNumber: created.release_number, contentVersion: expectedVersion, status: "prepared", assetCount: assetIds.length };
 }
 
 export async function listWebsiteReleases(db, tenantId, websiteId) {
