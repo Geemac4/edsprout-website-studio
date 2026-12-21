@@ -194,10 +194,10 @@ async function loadWebsiteDomains() {
         item.append(actions);
       }
 
-      if (canManageDomains && ["pending_provider", "failed"].includes(domain.status) && providerSetupAvailable) {
+      if (canManageDomains && ["pending_provider", "failed", "active"].includes(domain.status) && providerSetupAvailable) {
         const action = document.createElement("button");
         action.type = "button"; action.className = "secondary-button";
-        action.textContent = domain.providerProvisioned ? "Refresh hosting status" : "Start hosting setup";
+        action.textContent = domain.status === "active" ? "Check connection" : domain.providerProvisioned ? "Refresh hosting status" : "Start hosting setup";
         action.addEventListener("click", async () => {
           action.disabled = true;
           if (status) status.textContent = domain.providerProvisioned ? "Checking Cloudflare certificate and DNS status…" : "Registering the hostname with EdSprout hosting…";
