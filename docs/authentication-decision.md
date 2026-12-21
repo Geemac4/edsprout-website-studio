@@ -91,3 +91,15 @@ Email/password sign-up must remain disabled for public visitors. A verified emai
 ### No live integration yet
 
 No Better Auth package has been added, no generated auth migration has been applied, and no sign-in endpoint is active. The current identity adapter remains a fail-closed placeholder. The next implementation step is to add the pinned dependency in a package-manager environment, generate and inspect its D1 schema, then implement and test the user-table mapping and server-side session lookup as one coordinated change.
+
+
+## Client sign-in interface
+
+The dashboard now contains a client email/password sign-in form and a sign-out control wired to Better Auth's documented default endpoints under `/api/auth`:
+
+- `POST /api/auth/sign-in/email`
+- `POST /api/auth/sign-out`
+
+The form is only shown after the protected `/api/me` route returns 401. When authentication is not configured (503), the dashboard continues to show the setup notice instead of presenting a non-working login form. New account creation is not offered to visitors.
+
+The Worker integration must dispatch requests under `/api/auth/` to `auth.handler(request)` **before** the general `requireIdentity` middleware. All other protected API routes must continue to use server-validated sessions and EdSprout membership checks. The sign-in interface is a frontend integration point only; it does not mean the authentication backend is active.
