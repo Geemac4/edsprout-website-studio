@@ -10,6 +10,11 @@ export default {
         return json({ ok: true, service: "edsprout-website-studio" });
       }
 
+      // Static dashboard assets are public; all customer data APIs remain protected.
+      if (!url.pathname.startsWith("/api/") && env.ASSETS) {
+        return env.ASSETS.fetch(request);
+      }
+
       // Identity verification is delegated to a configured, managed identity
       // integration. Until configured, all protected routes fail closed.
       const identity = await requireIdentity(request, env);
