@@ -311,7 +311,7 @@ test("keeps the hostname reserved and offline when provider cleanup fails", asyn
   const batches = [];
   const db = {
     prepare(sql) {
-      return { bind() { return { first: async () => ({
+      return { bind() { return { sql, first: async () => ({
         id: "domain-remove", hostname: "www.example.com", status: "active",
         provider_hostname_id: "cf-host-remove", removal_requested_at: null
       }) }; }};
