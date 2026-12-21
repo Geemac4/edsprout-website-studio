@@ -2,7 +2,7 @@
 
 EdSprout-controlled multi-client website management platform.
 
-**Status: foundation stage. Not production-ready.** The first milestone establishes the project structure, architecture and security boundaries. Live authentication, persistent editing, media uploads and publishing will be implemented and tested in later milestones.
+**Status: foundation stage. Not production-ready.** The repository now includes a responsive dashboard shell, tenant-scoped workspace and website discovery APIs, D1 schema migrations, and initial automated security checks. Live authentication, persistent content editing, media uploads and publishing are not yet enabled.
 
 ## Product principles
 
@@ -23,6 +23,7 @@ EdSprout-controlled multi-client website management platform.
 
 ## Repository layout
 
+- `public/`: responsive workspace dashboard.
 - `migrations/`: D1 schema migrations.
 - `src/`: Worker API and security boundaries.
 - `docs/`: architecture, security and API decisions.
@@ -30,13 +31,12 @@ EdSprout-controlled multi-client website management platform.
 
 ## Development sequence
 
-1. Review and harden schema and tenant isolation.
+1. [In progress] Establish tenant-aware schema, API boundaries and dashboard shell.
 2. Select and integrate a managed identity provider.
-3. Implement authenticated workspace and content APIs.
-4. Add conflict-safe editing, audit history and media authorization.
-5. Connect the dashboard UI to the API.
-6. Add isolated website publishing and rollback.
-7. Provision Cloudflare resources only after the account owner authorizes the connection.
+3. Implement EdSprout platform administration and client onboarding.
+4. Complete authenticated content editing, audit history and media authorization.
+5. Add isolated website publishing and rollback.
+6. Provision Cloudflare resources only after the account owner authorizes the connection.
 
 ## Security
 
