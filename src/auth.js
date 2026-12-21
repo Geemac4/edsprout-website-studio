@@ -86,6 +86,20 @@ export function createAuth(env, ctx) {
     verification: {
       modelName: "auth_verifications"
     },
+    // Persist counters in D1 so limits do not reset when Worker isolates change.
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      modelName: "rateLimit",
+      window: 60,
+      max: 120,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 900, max: 3 },
+        "/reset-password": { window: 900, max: 5 },
+        "/send-verification-email": { window: 900, max: 3 }
+      }
+    },
     plugins: [
       admin({
         ac: authAdminAccess,
