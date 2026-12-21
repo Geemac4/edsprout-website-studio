@@ -44,3 +44,17 @@ This is an architecture decision, not a live integration. `src/identity.js` rema
 - Better Auth Cloudflare guide: https://better-auth.com/docs/guides/cloudflare
 - Better Auth database and D1 migration documentation: https://better-auth.com/docs/concepts/database
 - Better Auth email verification and password reset: https://better-auth.com/docs/concepts/email
+
+
+## EdSprout user identity mapping
+
+The authentication provider's stable user ID is an external identity subject, not the primary key used by EdSprout authorization tables. The Worker must resolve that subject through `users.identity_subject` and require all of the following before granting application access:
+
+- The identity provider has validated the session server-side.
+- The provider confirms `emailVerified === true`.
+- An active EdSprout user row exists for that exact identity subject.
+- The provider email matches the provisioned EdSprout account email after trim and case normalization.
+
+The Worker then uses the internal `users.id` for memberships, platform-operator checks and audit events. Unknown, disabled or email-mismatched accounts fail closed. This preserves existing foreign keys and avoids treating a third-party authentication ID as an application authorization identity.
+
+For Better Auth, the stable `user.id` becomes the external identity subject. Account provisioning must explicitly set or link `users.identity_subject` through a trusted server-side process. Do not accept this link from a browser request.
