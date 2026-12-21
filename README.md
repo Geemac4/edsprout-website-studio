@@ -60,7 +60,7 @@ This is an offline repository check only. It does not contact Cloudflare or veri
 
 ## Deployment sequence
 
-1. Complete the pre-deployment review and CI checks. Use [the staging acceptance checklist](docs/staging-acceptance-checklist.md) as the end-to-end test record.
+1. Complete the pre-deployment review and CI checks. Use [the staging acceptance checklist](docs/staging-acceptance-checklist.md) as the end-to-end test record and [the backup and recovery plan](docs/backup-and-recovery.md) before approving a pilot.
 2. Confirm the EdSprout-owned domain that will host the dashboard and customer subdomains.
 3. Create Cloudflare D1 and private R2 resources.
 4. Configure the Cloudflare SaaS zone, fallback origin and customer CNAME target.
