@@ -196,14 +196,16 @@ async function saveBusinessInfo(event) {
   event.preventDefault();
   if (!activeWebsite || !canEditWebsite) return;
   const formData = new FormData(editorForm);
-  const site = {};
+  const site = { ...readDocument("site", {}) };
   for (const field of siteFields) {
     const value = String(formData.get(field) ?? "").trim();
     if (value) site[field] = value;
+    else delete site[field];
   }
   const coreValues = String(formData.get("coreValues") ?? "")
     .split(",").map(value => value.trim()).filter(Boolean);
   if (coreValues.length) site.coreValues = coreValues.slice(0, 12);
+  else delete site.coreValues;
 
   const contentMap = new Map(activeContent.map(item => [item.key, item.value]));
   contentMap.set("site", JSON.stringify(site));
@@ -417,6 +419,43 @@ async function loadMediaLibrary() {
       details.append(name, meta);
       card.append(image, details);
       if (canEditWebsite) {
+        const actions = document.createElement("div");
+        actions.className = "media-card-actions";
+        const assign = (label, field, successText) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "secondary-button";
+          button.textContent = label;
+          button.addEventListener("click", async () => {
+            const site = { ...readDocument("site", {}) };
+            site[field] = asset.id;
+            await saveDocument("site", site, "media-status", "upload-media", successText);
+          });
+          actions.append(button);
+        };
+        assign("Use as logo", "logoAssetId", "Website logo image selected.");
+        assign("Use as hero image", "heroAssetId", "Website hero image selected.");
+        const galleryButton = document.createElement("button");
+        galleryButton.type = "button";
+        galleryButton.className = "secondary-button";
+        galleryButton.textContent = "Add to gallery";
+        galleryButton.addEventListener("click", async () => {
+          const site = { ...readDocument("site", {}) };
+          const gallery = Array.isArray(site.galleryAssetIds) ? [...site.galleryAssetIds] : [];
+          if (gallery.includes(asset.id)) {
+            setMediaStatus("This image is already in the gallery.");
+            return;
+          }
+          if (gallery.length >= 30) {
+            setMediaStatus("The gallery can contain up to 30 images.");
+            return;
+          }
+          gallery.push(asset.id);
+          site.galleryAssetIds = gallery;
+          await saveDocument("site", site, "media-status", "upload-media", "Image added to the website gallery.");
+        });
+        actions.append(galleryButton);
+        card.append(actions);
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "remove-button media-delete";
