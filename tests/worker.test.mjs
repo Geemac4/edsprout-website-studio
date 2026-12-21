@@ -428,3 +428,25 @@ test("only owners and admins can change the EdSprout website address", async () 
   );
   assert.equal(response.status, 403);
 });
+
+
+test("platform dashboard responses include browser security headers", async () => {
+  const env = {
+    APP_BASE_URL: "https://studio.example",
+    ASSETS: { fetch: async () => new Response("dashboard-shell") }
+  };
+  const response = await worker.fetch(new Request("https://studio.example/"), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+  assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+  assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
+});
+
+test("platform API JSON responses include browser security headers", async () => {
+  const response = await worker.fetch(new Request("https://studio.example/health"), {});
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+});
