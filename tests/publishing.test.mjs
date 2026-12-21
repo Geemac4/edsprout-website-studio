@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildReleaseSnapshot, prepareWebsiteRelease } from "../src/publishing.js";
+import { buildReleaseSnapshot, prepareWebsiteRelease, collectReleaseAssetIds, activateWebsiteRelease } from "../src/publishing.js";
 
 const rows = [
   { content_key: "site", content_json: JSON.stringify({ businessName: "Example", tagline: "Welcome" }) },
@@ -56,5 +56,84 @@ test("rejects stale versions before creating a release", async () => {
   await assert.rejects(
     prepareWebsiteRelease(db, { tenantId: "t", websiteId: "w", userId: "u", expectedVersion: 4 }),
     error => error.code === "VERSION_CONFLICT"
+  );
+});
+
+
+test("collects unique image references from the immutable website content", () => {
+  assert.deepEqual(collectReleaseAssetIds({
+    site: { logoAssetId: "logo-1", heroAssetId: "hero-1", galleryAssetIds: ["gallery-1", "logo-1"] },
+    products: [{ imageAssetId: "product-1" }, { imageAssetId: "product-1" }]
+  }), ["logo-1", "hero-1", "gallery-1", "product-1"]);
+  assert.throws(() => collectReleaseAssetIds({ site: { logoAssetId: "../private" } }), error => error.code === "INVALID_RELEASE_ASSET");
+});
+
+test("preparing a release captures its referenced images in an immutable manifest", async () => {
+  const calls = [];
+  const assetRows = [{ id: "asset-1" }];
+  const imageRows = [{ content_key: "site", content_json: JSON.stringify({ businessName: "Example", logoAssetId: "asset-1" }) }];
+  const db = {
+    prepare(sql) {
+      return { bind(...args) {
+        return {
+          first: async () => {
+            if (sql.includes("SELECT id, status, content_version")) return { id: "site-a", status: "draft", content_version: 4 };
+            if (sql.includes("COALESCE(MAX(release_number)")) return { latest: 0 };
+            return null;
+          },
+          all: async () => sql.includes("FROM media_assets") ? { results: assetRows } : { results: imageRows },
+          sql, args
+        };
+      }};
+    },
+    async batch(statements) {
+      calls.push(statements);
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+    }
+  };
+  const result = await prepareWebsiteRelease(db, { tenantId: "tenant-a", websiteId: "site-a", userId: "user-a", expectedVersion: 4 });
+  assert.equal(result.assetCount, 1);
+  assert.equal(calls[0].length, 3);
+  assert.match(calls[0][1].sql, /INSERT INTO website_release_assets/);
+});
+
+test("activates a prepared release only after its manifest, image objects and render pass checks", async () => {
+  const snapshot = { site: { businessName: "Example" } };
+  const db = {
+    prepare(sql) {
+      return { bind() {
+        return {
+          first: async () => sql.includes("SELECT r.id, r.release_number")
+            ? { id: "release-1", release_number: 1, content_version: 3, snapshot_json: JSON.stringify(snapshot), status: "prepared", current_release_id: null, name: "Example" }
+            : null,
+          all: async () => ({ results: [] })
+        };
+      }};
+    },
+    batch: async statements => statements.map(() => ({ success: true, meta: { changes: 1 } }))
+  };
+  const result = await activateWebsiteRelease(db, null, { tenantId: "tenant-a", websiteId: "site-a", releaseId: "release-1", userId: "user-a" });
+  assert.equal(result.status, "active");
+  assert.equal(result.releaseNumber, 1);
+});
+
+test("does not activate a release when a referenced image is missing from storage", async () => {
+  const snapshot = { site: { businessName: "Example", logoAssetId: "asset-1" } };
+  const db = {
+    prepare(sql) {
+      return { bind() {
+        return {
+          first: async () => sql.includes("SELECT r.id, r.release_number")
+            ? { id: "release-1", release_number: 1, content_version: 3, snapshot_json: JSON.stringify(snapshot), status: "prepared", current_release_id: null, name: "Example" }
+            : null,
+          all: async () => ({ results: [{ asset_id: "asset-1", storage_key: "private/key" }] })
+        };
+      }};
+    },
+    batch: async () => { throw new Error("Activation must not run"); }
+  };
+  await assert.rejects(
+    activateWebsiteRelease(db, { head: async () => null }, { tenantId: "tenant-a", websiteId: "site-a", releaseId: "release-1", userId: "user-a" }),
+    error => error.code === "RELEASE_ASSET_MISSING"
   );
 });
