@@ -160,6 +160,6 @@ test("restores a superseded release and records a restore audit event", async ()
   };
   const result = await activateWebsiteRelease(db, null, { tenantId: "tenant-a", websiteId: "site-a", releaseId: "release-old", userId: "user-a" });
   assert.equal(result.restored, true);
-  assert.match(batchStatements[0].sql, /status IN \\('prepared','superseded'\\)/);
+  assert.ok(batchStatements[0].sql.includes("status IN ('prepared','superseded')"));
   assert.equal(batchStatements[3].args[3], "release.restored");
 });
