@@ -158,45 +158,55 @@ async function loadWebsiteDomains() {
       details.append(hostname, state);
       item.append(details);
 
-      if (canManageDomains && domain.status === "pending_verification") {
+      if (domain.removalPending) {
+        state.textContent = "Disconnection pending · the website address is offline. Retry removal to release it.";
+      }
+      if (canManageDomains) {
         const actions = document.createElement("div");
         actions.className = "domain-actions";
-        const verify = document.createElement("button");
-        verify.type = "button"; verify.className = "secondary-button"; verify.textContent = "Check DNS";
-        verify.addEventListener("click", async () => {
-          verify.disabled = true;
-          if (status) status.textContent = "Checking the TXT record…";
-          try {
-            const result = await fetch(domainPath() + "/" + encodeURIComponent(domain.id) + "/verify", { method: "POST", credentials: "same-origin" });
-            const payload = await result.json();
-            if (!result.ok) throw new Error(payload.error?.message || "DNS verification is not complete yet.");
-            if (status) status.textContent = "Domain ownership verified. Hosting provider setup is the next stage. This domain is not live yet.";
-            await loadWebsiteDomains();
-          } catch (error) {
-            if (status) status.textContent = error.message || "DNS verification could not be completed.";
-            verify.disabled = false;
-          }
-        });
+        if (domain.status === "pending_verification" && !domain.removalPending) {
+          const verify = document.createElement("button");
+          verify.type = "button"; verify.className = "secondary-button"; verify.textContent = "Check DNS";
+          verify.addEventListener("click", async () => {
+            verify.disabled = true;
+            if (status) status.textContent = "Checking the TXT record…";
+            try {
+              const result = await fetch(domainPath() + "/" + encodeURIComponent(domain.id) + "/verify", { method: "POST", credentials: "same-origin" });
+              const payload = await result.json();
+              if (!result.ok) throw new Error(payload.error?.message || "DNS verification is not complete yet.");
+              if (status) status.textContent = "Domain ownership verified. Hosting provider setup is the next stage. This domain is not live yet.";
+              await loadWebsiteDomains();
+            } catch (error) {
+              if (status) status.textContent = error.message || "DNS verification could not be completed.";
+              verify.disabled = false;
+            }
+          });
+          actions.append(verify);
+        }
         const remove = document.createElement("button");
-        remove.type = "button"; remove.className = "remove-button"; remove.textContent = "Remove";
+        remove.type = "button"; remove.className = "remove-button";
+        remove.textContent = domain.removalPending ? "Retry removal" : "Remove";
         remove.addEventListener("click", async () => {
           remove.disabled = true;
+          if (status) status.textContent = domain.providerProvisioned
+            ? "Taking the website address offline and disconnecting its hosting certificate…"
+            : "Removing the pending website address…";
           try {
             const result = await fetch(domainPath() + "/" + encodeURIComponent(domain.id), { method: "DELETE", credentials: "same-origin" });
             const payload = await result.json();
             if (!result.ok) throw new Error(payload.error?.message || "The domain could not be removed.");
-            if (status) status.textContent = "The pending domain has been removed.";
+            if (status) status.textContent = "The domain has been removed and its hostname is released.";
             await loadWebsiteDomains();
           } catch (error) {
             if (status) status.textContent = error.message || "The domain could not be removed.";
-            remove.disabled = false;
+            await loadWebsiteDomains();
           }
         });
-        actions.append(verify, remove);
+        actions.append(remove);
         item.append(actions);
       }
 
-      if (canManageDomains && ["pending_provider", "failed", "active"].includes(domain.status) && providerSetupAvailable) {
+      if (canManageDomains && !domain.removalPending && ["pending_provider", "failed", "active"].includes(domain.status) && providerSetupAvailable) {
         const action = document.createElement("button");
         action.type = "button"; action.className = "secondary-button";
         action.textContent = domain.status === "active" ? "Check connection" : domain.providerProvisioned ? "Refresh hosting status" : "Start hosting setup";
@@ -218,7 +228,7 @@ async function loadWebsiteDomains() {
         item.append(action);
       }
 
-      if (canManageDomains && domain.providerProvisioned) {
+      if (canManageDomains && domain.providerProvisioned && !domain.removalPending) {
         const records = document.createElement("div");
         records.className = "domain-provider-records";
         const recordHeading = document.createElement("strong");
