@@ -40,8 +40,8 @@ export default {
 
         let body;
         try { body = await request.json(); } catch { return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON."); }
-        if (!Number.isInteger(body?.expectedVersion) || !Array.isArray(body?.content) || body.content.length > 100) {
-          return errorResponse(400, "INVALID_INPUT", "Provide expectedVersion and a content array of at most 100 items.");
+        if (!Number.isInteger(body?.expectedVersion) || !Array.isArray(body?.content) || body.content.length < 1 || body.content.length > 100) {
+          return errorResponse(400, "INVALID_INPUT", "Provide expectedVersion and a content array containing 1 to 100 items.");
         }
         for (const item of body.content) {
           if (typeof item?.key !== "string" || !/^[a-zA-Z0-9_.-]{1,100}$/.test(item.key) ||
@@ -65,14 +65,14 @@ export default {
           env.DB.prepare("UPDATE websites SET content_version = ?, updated_at = ? WHERE tenant_id = ? AND id = ? AND content_version = ?")
             .bind(nextVersion, now, tenantId, websiteId, body.expectedVersion),
           ...body.content.map(item => env.DB.prepare(
-            "INSERT INTO site_content (tenant_id, website_id, content_key, content_json, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(tenant_id, website_id, content_key) DO UPDATE SET content_json=excluded.content_json, updated_by=excluded.updated_by, updated_at=excluded.updated_at"
+            "INSERT INTO site_content (tenant_id, website_id, content_key, content_json, updated_by, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE changes() = 1 ON CONFLICT(tenant_id, website_id, content_key) DO UPDATE SET content_json=excluded.content_json, updated_by=excluded.updated_by, updated_at=excluded.updated_at"
           ).bind(tenantId, websiteId, item.key, item.value, identity.userId, now)),
-          env.DB.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, ?, 'content.updated', 'website', ?, ?)")
+          env.DB.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'content.updated', 'website', ?, ? WHERE changes() = 1")
             .bind(crypto.randomUUID(), tenantId, identity.userId, websiteId, JSON.stringify({ keys: body.content.map(x => x.key), version: nextVersion }))
         ];
         const results = await env.DB.batch(statements);
         const versionUpdate = results[0];
-        if (!versionUpdate.success || versionUpdate.meta?.changes !== 1) {
+        if (!versionUpdate.success || versionUpdate.meta?.changes !== 1 || results.slice(1).some(result => !result.success || result.meta?.changes !== 1)) {
           return errorResponse(409, "VERSION_CONFLICT", "This website changed while you were saving. Reload before trying again.");
         }
         return json({ saved: true, version: nextVersion });
