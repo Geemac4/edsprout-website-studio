@@ -8,6 +8,7 @@ import { getWebsitePreview } from "./preview.js";
 import { provisionClientWorkspace } from "./client-provisioning.js";
 import { prepareWebsiteRelease, listWebsiteReleases, activateWebsiteRelease } from "./publishing.js";
 import { servePublicWebsite, servePublicReleaseMedia } from "./public-site.js";
+import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnverifiedWebsiteDomain } from "./domain-api.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -140,6 +141,38 @@ export default {
           "SELECT id, name, slug, status, content_version, updated_at FROM websites WHERE tenant_id = ? ORDER BY updated_at DESC"
         ).bind(tenantId).all();
         return json({ websites: rows.results ?? [] });
+      }
+
+      const domainsMatch = url.pathname.match(/^\\/api\\/workspaces\\/([a-zA-Z0-9_-]+)\\/websites\\/([a-zA-Z0-9_-]+)\\/domains(?:\\/([a-zA-Z0-9_-]+)(?:\\/(verify))?)?$/);
+      if (domainsMatch) {
+        const [, tenantId, websiteId, domainId, verifyAction] = domainsMatch;
+        const membership = await getMembership(env.DB, tenantId, identity.userId);
+        if (!membership) return errorResponse(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
+        const website = await env.DB.prepare("SELECT id FROM websites WHERE tenant_id = ? AND id = ?").bind(tenantId, websiteId).first();
+        if (!website) return errorResponse(404, "WEBSITE_NOT_FOUND", "Website not found.");
+        if (request.method === "GET" && !domainId) {
+          return json({ domains: await listWebsiteDomains(env.DB, tenantId, websiteId) });
+        }
+        if (!["owner", "admin"].includes(membership.role)) {
+          return errorResponse(403, "FORBIDDEN", "Only workspace owners and administrators can manage website domains.");
+        }
+        if (request.method === "POST" && !domainId) {
+          let body;
+          try { body = await request.json(); } catch { return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON."); }
+          const result = await addWebsiteDomain(env.DB, { tenantId, websiteId, userId: identity.userId, hostname: body?.hostname });
+          if (result.response) return result.response;
+          return json(result, 201);
+        }
+        if (request.method === "POST" && domainId && verifyAction === "verify") {
+          const result = await verifyWebsiteDomain(env.DB, { tenantId, websiteId, domainId, userId: identity.userId });
+          if (result.response) return result.response;
+          return json(result);
+        }
+        if (request.method === "DELETE" && domainId && !verifyAction) {
+          const result = await removeUnverifiedWebsiteDomain(env.DB, { tenantId, websiteId, domainId, userId: identity.userId });
+          if (result.response) return result.response;
+          return json(result);
+        }
       }
 
       const releasesMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/releases$/);
