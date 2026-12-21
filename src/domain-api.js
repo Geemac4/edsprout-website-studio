@@ -147,7 +147,7 @@ export async function removeUnverifiedWebsiteDomain(db, input) {
 }
 
 
-export async function provisionCloudflareDomain(db, env, input) {
+export async function provisionCloudflareDomain(db, env, input, fetcher = fetch) {
   const row = await db.prepare(
     "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
   ).bind(input.domainId, input.tenantId, input.websiteId).first();
@@ -155,8 +155,8 @@ export async function provisionCloudflareDomain(db, env, input) {
     return { response: errorResponse(409, "DOMAIN_NOT_READY_FOR_PROVIDER", "Verify domain ownership before starting hosting setup.") };
   }
   const provider = row.provider_hostname_id
-    ? await getCloudflareHostname(env, row.provider_hostname_id)
-    : await createOrFindCloudflareHostname(env, row);
+    ? await getCloudflareHostname(env, row.provider_hostname_id, fetcher)
+    : await createOrFindCloudflareHostname(env, row, fetcher);
 
   const now = new Date().toISOString();
   const statements = [
@@ -181,7 +181,7 @@ export async function provisionCloudflareDomain(db, env, input) {
   };
 }
 
-export async function refreshCloudflareDomain(db, env, input) {
+export async function refreshCloudflareDomain(db, env, input, fetcher = fetch) {
   const row = await db.prepare(
     "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
   ).bind(input.domainId, input.tenantId, input.websiteId).first();
@@ -189,8 +189,8 @@ export async function refreshCloudflareDomain(db, env, input) {
     return { response: errorResponse(409, "DOMAIN_PROVIDER_NOT_STARTED", "Hosting setup has not been started for this domain yet.") };
   }
 
-  const provider = await getCloudflareHostname(env, row.provider_hostname_id);
-  const cnameTargets = await lookupCnameTargets(row.hostname);
+  const provider = await getCloudflareHostname(env, row.provider_hostname_id, fetcher);
+  const cnameTargets = await lookupCnameTargets(row.hostname, fetcher);
   const expectedTarget = String(env.CLOUDFLARE_SAAS_TARGET ?? "").toLowerCase().replace(/[.]$/, "");
   const ready = isCloudflareHostnameReady(provider, cnameTargets, row.hostname, expectedTarget);
   const now = new Date().toISOString();
