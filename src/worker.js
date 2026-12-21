@@ -165,7 +165,8 @@ export default {
         if (!membership) return errorResponse(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
         if (!["owner", "admin"].includes(membership.role)) return errorResponse(403, "FORBIDDEN", "Only workspace owners and administrators can publish a website.");
         const release = await activateWebsiteRelease(env.DB, env.MEDIA, { tenantId, websiteId, releaseId, userId: identity.userId });
-        return json({ activated: true, public: true, release });
+        const domain = await env.DB.prepare("SELECT hostname FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND certificate_status = 'active' LIMIT 1").bind(tenantId, websiteId).first();
+        return json({ activated: true, public: Boolean(domain), hostname: domain?.hostname ?? null, release });
       }
       const previewMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/preview$/);
       if (previewMatch && request.method === "GET") {
