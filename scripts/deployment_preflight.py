@@ -36,6 +36,7 @@ def main():
 
     errors = []
     blockers = []
+    prefixes = []
     config = tomllib.loads(CONFIG.read_text())
 
     worker = config.get("main")
@@ -60,7 +61,6 @@ def main():
             errors.append(f"D1 migrations directory is missing: {migrations_dir!r}")
         else:
             migration_files = sorted((ROOT / migrations_dir).glob("*.sql"))
-            prefixes = []
             for path in migration_files:
                 match = re.match(r"^(\\d{4})_[a-z0-9_]+\\.sql$", path.name)
                 if not match:
