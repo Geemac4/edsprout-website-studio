@@ -45,6 +45,8 @@ jobs:
             echo "Dependency lockfile is already current."
           else
             git commit -m "chore: commit npm dependency lockfile"
+            git fetch origin main
+            git rebase origin/main
             git push
           fi
       - name: Validate database schema
