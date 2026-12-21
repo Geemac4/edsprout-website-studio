@@ -562,6 +562,7 @@ const loginPanel = document.getElementById("login-panel");
 const loginForm = document.getElementById("login-form");
 const loginStatus = document.getElementById("login-status");
 const loginSubmit = document.getElementById("login-submit");
+const resendVerification = document.getElementById("resend-verification");
 const signOutButton = document.getElementById("sign-out");
 const forgotPasswordOpen = document.getElementById("forgot-password-open");
 const forgotPasswordForm = document.getElementById("forgot-password-form");
@@ -572,6 +573,36 @@ const resetPasswordForm = document.getElementById("reset-password-form");
 const resetPasswordStatus = document.getElementById("reset-password-status");
 const resetPasswordSubmit = document.getElementById("reset-password-submit");
 const resetPasswordToken = new URLSearchParams(window.location.search).get("token");
+
+
+if (resendVerification) {
+  resendVerification.addEventListener("click", async () => {
+    const email = String(new FormData(loginForm || document.createElement("form")).get("email") || "").trim();
+    if (!email) {
+      if (loginStatus) loginStatus.textContent = "Enter your email address above first.";
+      return;
+    }
+    resendVerification.disabled = true;
+    if (loginStatus) loginStatus.textContent = "Requesting a new verification email…";
+    try {
+      const response = await fetch("/api/auth/send-verification-email", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          callbackURL: `${window.location.origin}/?verified=1`
+        })
+      });
+      if (!response.ok) throw new Error("We could not request a verification email right now. Please try again later.");
+      if (loginStatus) loginStatus.textContent = "If this account needs verification, a new email will be sent. Check your inbox and spam folder.";
+    } catch (error) {
+      if (loginStatus) loginStatus.textContent = error.message || "We could not request a verification email. Please try again.";
+    } finally {
+      resendVerification.disabled = false;
+    }
+  });
+}
 
 if (forgotPasswordOpen) {
   forgotPasswordOpen.addEventListener("click", () => {
