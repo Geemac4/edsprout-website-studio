@@ -17,6 +17,24 @@ export default {
         return json({ user: { id: identity.userId, email: identity.email } });
       }
 
+      if (url.pathname === "/api/workspaces" && request.method === "GET") {
+        const rows = await env.DB.prepare(
+          "SELECT t.id, t.name, t.slug, m.role FROM memberships m JOIN tenants t ON t.id = m.tenant_id WHERE m.user_id = ? AND t.status = 'active' ORDER BY t.name"
+        ).bind(identity.userId).all();
+        return json({ workspaces: rows.results ?? [] });
+      }
+
+      const workspaceMatch = url.pathname.match(/^\\/api\\/workspaces\\/([a-zA-Z0-9_-]+)\\/websites$/);
+      if (workspaceMatch && request.method === "GET") {
+        const [, tenantId] = workspaceMatch;
+        const membership = await getMembership(env.DB, tenantId, identity.userId);
+        if (!membership) return errorResponse(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
+        const rows = await env.DB.prepare(
+          "SELECT id, name, slug, status, content_version, updated_at FROM websites WHERE tenant_id = ? ORDER BY updated_at DESC"
+        ).bind(tenantId).all();
+        return json({ websites: rows.results ?? [] });
+      }
+
       const match = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/content$/);
       if (match && request.method === "GET") {
         const [, tenantId, websiteId] = match;
@@ -78,6 +96,7 @@ export default {
         return json({ saved: true, version: nextVersion });
       }
 
+      if (env.ASSETS) return env.ASSETS.fetch(request);
       return errorResponse(404, "NOT_FOUND", "Route not found.");
     } catch (error) {
       if (error?.status && error?.code) return errorResponse(error.status, error.code, error.message);
