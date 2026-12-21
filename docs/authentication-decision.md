@@ -58,3 +58,36 @@ The selected production design runs Better Auth inside this same Worker and maps
 - Require the authenticated email to match the active account email after trim and case normalization.
 
 Do not trust identity claims supplied by the browser. Do not expose public account provisioning or accept a user-ID link from a browser request. Before switching from the temporary adapter, generate and review the exact pinned Better Auth schema and custom mapping, then update the identity code and its tests together.
+
+
+## Reviewed release and verified configuration facts (21 December 2026)
+
+The current stable Better Auth release reviewed for this implementation is **1.7.31** (released 18 December 2026). Pin this exact release rather than using the beta 1.8 line or a floating `latest` dependency. The package lockfile must be generated from that release and committed before deployment.
+
+Official documentation confirms:
+
+- Cloudflare D1 is supported directly by Better Auth's built-in database integration.
+- Better Auth supports custom core table names and column mappings through `user.modelName` and `user.fields`.
+- The user model's standard fields include `id`, `name`, `email`, `emailVerified`, `image`, `createdAt` and `updatedAt`.
+- The email/password configuration supports `disableSignUp` and `requireEmailVerification`.
+- The Worker must use the Cloudflare client IP header `cf-connecting-ip` for IP-based controls.
+- Better Auth's documented D1 migration path is its built-in Kysely adapter and the official CLI/programmatic migration utilities.
+
+The intended mapping is to retain the EdSprout `users` table and map Better Auth's user model onto it. The likely column mapping is `name -> display_name`, `emailVerified -> email_verified`, `createdAt -> created_at`, and `updatedAt -> updated_at`. This is a design target, not an applied schema. The generated migration from the pinned release must be inspected before any SQL migration is committed.
+
+### Existing schema issue to resolve before integration
+
+The current EdSprout `users` table has a required, unique `identity_subject` column, plus `display_name`, `email`, `status` and `created_at`. Better Auth's default user schema does not include `identity_subject`. We must resolve this explicitly before enabling account creation. Options to test are:
+
+1. Keep the column as an EdSprout-owned additional field and populate it server-side with the same stable user ID, if the pinned release's documented hooks and schema mapping support that safely.
+2. Rebuild the user table in a reviewed migration to remove the obsolete identity-provider column and add Better Auth's required fields, preserving all foreign-key relationships.
+
+Do not assume either option works until a generated migration and schema tests prove it. There is no production database or customer data to migrate yet, but migration history must still remain coherent.
+
+### Account provisioning boundary
+
+Email/password sign-up must remain disabled for public visitors. A verified email is necessary but not sufficient for access: a user must also be provisioned by EdSprout and have an active account row. The exact trusted staff provisioning mechanism must be designed and tested before account creation is exposed. Do not expose a public bootstrap endpoint or accept a client-supplied user ID as proof of authorization.
+
+### No live integration yet
+
+No Better Auth package has been added, no generated auth migration has been applied, and no sign-in endpoint is active. The current identity adapter remains a fail-closed placeholder. The next implementation step is to add the pinned dependency in a package-manager environment, generate and inspect its D1 schema, then implement and test the user-table mapping and server-side session lookup as one coordinated change.
