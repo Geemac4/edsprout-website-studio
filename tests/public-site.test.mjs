@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { servePublicWebsite, servePublicReleaseMedia } from "../src/public-site.js";
+
+function publicSiteEnv({ domain = true } = {}) {
+  const snapshot = {
+    site: { businessName: "Example Business", tagline: "Growing online", logoAssetId: "asset-1" },
+    theme: { primary: "#123456" }
+  };
+  return {
+    DB: {
+      prepare(sql) {
+        return { bind(...values) {
+          return {
+            first: async () => {
+              if (sql.includes("FROM custom_domains")) return domain ? {
+                id: "site-1", tenant_id: "tenant-1", name: "Example Business",
+                status: "published", current_release_id: "release-1", snapshot_json: JSON.stringify(snapshot)
+              } : null;
+              if (sql.includes("FROM website_release_assets")) return {
+                storage_key: "tenant/tenant-1/website/site-1/private-asset",
+                mime_type: "image/png"
+              };
+              return null;
+            }
+          };
+        }};
+      }
+    },
+    MEDIA: {
+      get: async key => key === "tenant/tenant-1/website/site-1/private-asset"
+        ? { body: new Blob([Uint8Array.from([1,2,3])]).stream() }
+        : null
+    }
+  };
+}
+
+test("serves a public website only for an active custom hostname and active release", async () => {
+  const env = publicSiteEnv();
+  const response = await servePublicWebsite(new Request("https://www.example.test/"), env);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/html/);
+  const html = await response.text();
+  assert.match(html, /Example Business/);
+  assert.match(html, /__edsprout\/media\/release-1\/asset-1/);
+  assert.doesNotMatch(html, /PRIVATE PREVIEW/);
+});
+
+test("does not serve an unregistered hostname", async () => {
+  const response = await servePublicWebsite(new Request("https://unknown.example.test/"), publicSiteEnv({ domain: false }));
+  assert.equal(response, null);
+});
+
+test("does not expose private media unless the asset belongs to the active release", async () => {
+  const env = publicSiteEnv();
+  const missing = await servePublicReleaseMedia(new Request("https://www.example.test/__edsprout/media/release-1/other"), env, "release-1", "other");
+  assert.equal(missing.status, 404);
+  const response = await servePublicReleaseMedia(new Request("https://www.example.test/__edsprout/media/release-1/asset-1"), env, "release-1", "asset-1");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.equal(response.headers.get("content-type"), "image/png");
+});
