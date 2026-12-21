@@ -19,6 +19,8 @@ test("domain dashboard uses authenticated tenant-scoped routes and owner/admin c
   assert.match(script, /canManageDomains = \["owner", "admin"\]/);
   assert.match(script, /\/verify/);
   assert.match(script, /method: "DELETE"/);
+  assert.match(script, /Retry removal/);
+  assert.match(script, /domain\.removalPending/);
   assert.match(script, /showDomainInstructions\(data\.dnsRecord\)/);
   assert.match(script, /providerProvisioned \? "refresh" : "provision"/);
   assert.match(script, /providerValidationRecords/);
