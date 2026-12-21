@@ -56,7 +56,7 @@ These endpoints require an active record in `platform_operators`. Client workspa
 
 ## Public website delivery
 - GET requests for an active, certificate-ready custom hostname resolve to that website's active immutable release.
-- /__edsprout/media/{releaseId}/{assetId} serves only assets included in the active release manifest. The R2 bucket remains private.
+- /__edsprout/media/{releaseId}/{assetId} serves only assets included in the current or a previously published release manifest. The R2 bucket remains private.
 - Unknown or inactive hostnames do not fall through to another client's website.
 - Cloudflare resources and provider secrets are not configured in the current environment. These routes are implemented but cannot provision or serve a real client domain until the platform infrastructure is configured and tested.
 
