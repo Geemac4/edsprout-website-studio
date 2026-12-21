@@ -24,7 +24,7 @@ export default {
 
       if (url.pathname === "/api/workspaces" && request.method === "GET") {
         const rows = await env.DB.prepare(
-          "SELECT t.id, t.name, t.slug, m.role FROM memberships m JOIN tenants t ON t.id = m.tenant_id WHERE m.user_id = ? AND t.status = 'active' ORDER BY t.name"
+          "SELECT t.id, t.name, t.slug, m.role FROM memberships m JOIN tenants t ON t.id = m.tenant_id JOIN users u ON u.id = m.user_id WHERE m.user_id = ? AND t.status = 'active' AND u.status = 'active' ORDER BY t.name"
         ).bind(identity.userId).all();
         return json({ workspaces: rows.results ?? [] });
       }
@@ -66,11 +66,17 @@ export default {
         if (!Number.isInteger(body?.expectedVersion) || !Array.isArray(body?.content) || body.content.length < 1 || body.content.length > 100) {
           return errorResponse(400, "INVALID_INPUT", "Provide expectedVersion and a content array containing 1 to 100 items.");
         }
+        const contentKeys = new Set();
+        let totalContentBytes = 0;
         for (const item of body.content) {
           if (typeof item?.key !== "string" || !/^[a-zA-Z0-9_.-]{1,100}$/.test(item.key) ||
               typeof item.value !== "string" || item.value.length > 100000) {
             return errorResponse(400, "INVALID_CONTENT", "Each item needs a valid key and JSON text value.");
           }
+          if (contentKeys.has(item.key)) return errorResponse(400, "DUPLICATE_CONTENT_KEY", "Each content key may appear only once.");
+          contentKeys.add(item.key);
+          totalContentBytes += new TextEncoder().encode(item.value).length;
+          if (totalContentBytes > 1000000) return errorResponse(413, "CONTENT_TOO_LARGE", "The combined content payload must be under 1 MB.");
           try { JSON.parse(item.value); } catch { return errorResponse(400, "INVALID_CONTENT", "Content values must be valid JSON text."); }
         }
 
