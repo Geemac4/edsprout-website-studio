@@ -30,7 +30,8 @@ This keeps each client's content and media scoped to its tenant while allowing E
 - Only workspace owners and administrators can activate a prepared release.
 - Before activation, the Worker checks the release manifest, verifies every referenced object exists in private R2, and runs the same website renderer used for public pages.
 - The active release pointer, release statuses and audit record are changed in one D1 batch. A release is not activated if the guarded pointer update fails.
-- The previous active release is marked superseded, not deleted. Its immutable snapshot and media manifest remain available for a later rollback.
+- The previous active release is marked superseded, not deleted. Its immutable snapshot and media manifest remain available for rollback.
+- Owners and administrators can restore a superseded release from the dashboard. Restoration repeats the image and render checks, switches the active pointer and records a separate audit event.
 - Activation does not by itself create a public address. A verified hostname must also be connected.
 
 ## Implemented
@@ -51,7 +52,7 @@ This keeps each client's content and media scoped to its tenant while allowing E
 - Cloudflare for SaaS must be connected to a zone controlled by EdSprout.
 - DNS ownership verification and custom-hostname provisioning workflows must be completed and tested.
 - An EdSprout-provided subdomain routing option still needs to be implemented.
-- A rollback action needs to be added to the dashboard. The data model retains the prior release, but the user-facing rollback action is not yet present.
+- End-to-end rollback testing must be completed against the deployed D1 and R2 resources.
 - End-to-end tests must run against a deployed Worker, D1, R2 and real test hostname.
 - Authentication, email delivery, security headers, rate limits, backup and operational monitoring must be verified in the deployed environment.
 
