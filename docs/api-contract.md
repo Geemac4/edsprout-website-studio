@@ -34,6 +34,32 @@ These endpoints require an active record in `platform_operators`. Client workspa
 - POST /api/platform/workspaces: legacy staff route that creates a workspace for an already-provisioned owner. Prefer /api/platform/clients for new client onboarding.
 - There is no public platform-operator bootstrap endpoint. Initial operator access is granted through a controlled administrative database operation after authentication is deployed.
 
+## Website media
+- GET /api/workspaces/{tenantId}/websites/{websiteId}/media: lists only media belonging to the selected website.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/media: owner/admin/editor only; accepts bounded image uploads to private R2.
+- GET /api/workspaces/{tenantId}/websites/{websiteId}/media/{assetId}: authenticated private media access.
+- DELETE /api/workspaces/{tenantId}/websites/{websiteId}/media/{assetId}: owner/admin/editor only; release-referenced image objects are retained until no longer needed.
+
+## Website preview and releases
+- GET /api/workspaces/{tenantId}/websites/{websiteId}/preview: authenticated private draft preview.
+- GET /api/workspaces/{tenantId}/websites/{websiteId}/releases: lists the website's release history.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/releases: owner/admin/editor; creates an immutable numbered snapshot and media manifest using the current content version.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/releases/{releaseId}/activate: owner/admin; verifies snapshot, images and renderer before activating the release. A public hostname is still required for visitors to reach it. A superseded release can be restored through this same guarded endpoint.
+
+## Custom website domains
+- GET /api/workspaces/{tenantId}/websites/{websiteId}/domains: lists the website's domains. Provider DNS details are returned only to owners/admins.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/domains: owner/admin; reserves a hostname and returns a one-time EdSprout TXT ownership challenge. Challenges expire after seven days and only the token hash is stored.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/verify: owner/admin; checks the TXT record and advances a valid challenge to pending_provider. This proves ownership only; it does not connect the hosting provider or make the domain live.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/provision: owner/admin; creates or safely reuses the Cloudflare for SaaS custom hostname and stores public certificate/hostname DNS instructions. Requires CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID and CLOUDFLARE_SAAS_TARGET.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/refresh: owner/admin; refreshes provider hostname and certificate state, then activates the domain only when both provider states are active and the CNAME points to the configured SaaS target.
+- DELETE /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}: owner/admin; cancels only a pending DNS challenge. Provider-connected hostnames require a separate provider cleanup flow and are not deleted through this endpoint.
+
+## Public website delivery
+- GET requests for an active, certificate-ready custom hostname resolve to that website's active immutable release.
+- /__edsprout/media/{releaseId}/{assetId} serves only assets included in the active release manifest. The R2 bucket remains private.
+- Unknown or inactive hostnames do not fall through to another client's website.
+- Cloudflare resources and provider secrets are not configured in the current environment. These routes are implemented but cannot provision or serve a real client domain until the platform infrastructure is configured and tested.
+
 ## Status codes
 400 invalid input; 401 unauthenticated; 403 insufficient role; 404 resource, workspace or inaccessible platform route not found; 409 version conflict or workspace creation conflict; 503 identity integration not configured.
 
