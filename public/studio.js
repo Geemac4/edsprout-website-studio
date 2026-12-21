@@ -194,7 +194,7 @@ async function loadWebsiteDomains() {
         item.append(actions);
       }
 
-      if (canManageDomains && domain.status === "pending_provider" && providerSetupAvailable) {
+      if (canManageDomains && ["pending_provider", "failed"].includes(domain.status) && domain.providerProvisioned && providerSetupAvailable || canManageDomains && domain.status === "pending_provider" && providerSetupAvailable) {
         const action = document.createElement("button");
         action.type = "button"; action.className = "secondary-button";
         action.textContent = domain.providerProvisioned ? "Refresh hosting status" : "Start hosting setup";
