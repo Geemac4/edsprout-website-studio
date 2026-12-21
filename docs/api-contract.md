@@ -52,7 +52,7 @@ These endpoints require an active record in `platform_operators`. Client workspa
 - POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/verify: owner/admin; checks the TXT record and advances a valid challenge to pending_provider. This proves ownership only; it does not connect the hosting provider or make the domain live.
 - POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/provision: owner/admin; creates or safely reuses the Cloudflare for SaaS custom hostname and stores public certificate/hostname DNS instructions. Requires CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID and CLOUDFLARE_SAAS_TARGET.
 - POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/refresh: owner/admin; refreshes provider hostname and certificate state, then activates the domain only when both provider states are active and the CNAME points to the configured SaaS target.
-- DELETE /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}: owner/admin; cancels only a pending DNS challenge. Provider-connected hostnames require a separate provider cleanup flow and are not deleted through this endpoint.
+- DELETE /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}: owner/admin; removes a pending DNS challenge, or starts fail-closed provider cleanup for a connected hostname. Public routing is disabled before Cloudflare deletes the custom hostname and issued certificate. If provider cleanup is unavailable, the hostname remains reserved and offline until the owner retries.
 
 ## Public website delivery
 - GET requests for an active, certificate-ready custom hostname resolve to that website's active immutable release.
