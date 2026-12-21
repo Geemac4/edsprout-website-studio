@@ -90,6 +90,7 @@ async function openWebsite(workspace, website) {
     renderPages(readDocument("pages", []));
     renderProducts(readDocument("products", []));
     renderTheme(readDocument("theme", {}));
+    await loadMediaLibrary();
     for (const control of editorForm.elements) {
       if (control !== saveButton) control.disabled = !canEditWebsite;
     }
@@ -268,6 +269,164 @@ async function initialiseWorkspace() {
 
 initialiseWorkspace();
 
+
+const MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function mediaEndpoint(assetId = "") {
+  if (!activeWebsite) return "";
+  const { workspace, website } = activeWebsite;
+  const base = `/api/workspaces/${encodeURIComponent(workspace.id)}/websites/${encodeURIComponent(website.id)}/media`;
+  return assetId ? `${base}/${encodeURIComponent(assetId)}` : base;
+}
+
+function setMediaStatus(message, tone = "") {
+  const status = document.getElementById("media-status");
+  if (!status) return;
+  status.textContent = message;
+  status.dataset.tone = tone;
+}
+
+async function loadMediaLibrary() {
+  const list = document.getElementById("media-list");
+  const uploadButton = document.getElementById("upload-media");
+  const fileInput = document.getElementById("media-file");
+  if (!list || !activeWebsite) return;
+  list.replaceChildren();
+  const loading = document.createElement("p");
+  loading.className = "field-hint";
+  loading.textContent = "Loading your images…";
+  list.append(loading);
+  if (uploadButton) uploadButton.disabled = !canEditWebsite;
+  if (fileInput) fileInput.disabled = !canEditWebsite;
+
+  try {
+    const response = await fetch(mediaEndpoint(), { credentials: "same-origin" });
+    const data = await response.json();
+    if (!response.ok) {
+      if (data.code === "MEDIA_NOT_CONFIGURED") {
+        setMediaStatus("Image storage is not connected yet. Your website content editor is available, and EdSprout will connect image storage before uploads are enabled.");
+      } else {
+        setMediaStatus(data.message || "Your images could not be loaded.");
+      }
+      list.replaceChildren();
+      return;
+    }
+    list.replaceChildren();
+    const assets = Array.isArray(data.media) ? data.media : [];
+    if (!assets.length) {
+      const empty = document.createElement("p");
+      empty.className = "field-hint";
+      empty.textContent = "No images have been uploaded to this website yet.";
+      list.append(empty);
+    }
+    for (const asset of assets) {
+      const card = document.createElement("article");
+      card.className = "media-card";
+      const image = document.createElement("img");
+      image.loading = "lazy";
+      image.alt = asset.name || "Website image";
+      image.src = mediaEndpoint(asset.id);
+      image.addEventListener("error", () => {
+        image.hidden = true;
+        const unavailable = document.createElement("div");
+        unavailable.className = "media-image-unavailable";
+        unavailable.textContent = "Preview unavailable";
+        card.prepend(unavailable);
+      }, { once: true });
+      const details = document.createElement("div");
+      details.className = "media-details";
+      const name = document.createElement("strong");
+      name.textContent = asset.name || "Uploaded image";
+      const meta = document.createElement("small");
+      meta.textContent = `${asset.type} · ${(asset.size / 1024).toFixed(0)} KB`;
+      details.append(name, meta);
+      card.append(image, details);
+      if (canEditWebsite) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-button media-delete";
+        remove.textContent = "Remove image";
+        remove.addEventListener("click", () => deleteMediaAsset(asset.id, remove));
+        card.append(remove);
+      }
+      list.append(card);
+    }
+    setMediaStatus(`${assets.length} image${assets.length === 1 ? "" : "s"} in this website's library.`, "success");
+  } catch {
+    list.replaceChildren();
+    setMediaStatus("We could not connect to the media library. Please refresh and try again.");
+  }
+}
+
+async function uploadMediaFile() {
+  if (!activeWebsite || !canEditWebsite) return;
+  const input = document.getElementById("media-file");
+  const button = document.getElementById("upload-media");
+  const file = input?.files?.[0];
+  if (!file) {
+    setMediaStatus("Choose an image before selecting Upload image.");
+    return;
+  }
+  if (!MEDIA_TYPES.includes(file.type)) {
+    setMediaStatus("Choose a JPEG, PNG, WebP or AVIF image.");
+    return;
+  }
+  if (file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
+    setMediaStatus("The image must be larger than 0 bytes and no larger than 5 MB.");
+    return;
+  }
+  const form = new FormData();
+  form.append("image", file);
+  button.disabled = true;
+  setMediaStatus("Uploading your image…");
+  try {
+    const response = await fetch(mediaEndpoint(), {
+      method: "POST",
+      credentials: "same-origin",
+      body: form
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMediaStatus(data.code === "MEDIA_NOT_CONFIGURED"
+        ? "Image storage is not connected yet. EdSprout will enable uploads after the storage setup is complete."
+        : (data.message || "The image could not be uploaded."));
+      return;
+    }
+    input.value = "";
+    setMediaStatus("Your image has been uploaded.", "success");
+    await loadMediaLibrary();
+  } catch {
+    setMediaStatus("We could not connect. Please try uploading the image again.");
+  } finally {
+    button.disabled = !canEditWebsite;
+  }
+}
+
+async function deleteMediaAsset(assetId, button) {
+  if (!activeWebsite || !canEditWebsite) return;
+  button.disabled = true;
+  setMediaStatus("Removing image…");
+  try {
+    const response = await fetch(mediaEndpoint(assetId), {
+      method: "DELETE",
+      credentials: "same-origin"
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMediaStatus(data.message || "The image could not be removed.");
+      button.disabled = false;
+      return;
+    }
+    await loadMediaLibrary();
+    setMediaStatus("The image has been removed from this website.", "success");
+  } catch {
+    setMediaStatus("We could not connect. Please try again.");
+    button.disabled = false;
+  }
+}
+
+document.getElementById("upload-media")?.addEventListener("click", uploadMediaFile);
 
 function readDocument(key, fallback) {
   const item = activeContent.find(entry => entry.key === key);
