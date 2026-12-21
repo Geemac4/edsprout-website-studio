@@ -240,7 +240,7 @@ export async function provisionCloudflareDomain(db, env, input, fetcher = fetch)
 
 export async function refreshCloudflareDomain(db, env, input, fetcher = fetch) {
   const row = await db.prepare(
-    "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
+    "SELECT id, hostname, status, provider_hostname_id, removal_requested_at FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
   ).bind(input.domainId, input.tenantId, input.websiteId).first();
   if (!row || row.removal_requested_at || !row.provider_hostname_id || !["pending_provider", "active", "failed"].includes(row.status)) {
     return { response: errorResponse(409, "DOMAIN_PROVIDER_NOT_STARTED", "Hosting setup has not been started for this domain yet.") };
