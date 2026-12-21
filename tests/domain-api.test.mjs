@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addWebsiteDomain, listWebsiteDomains, lookupTxtRecords,
+  addWebsiteDomain, listWebsiteDomains, lookupTxtRecords, removeWebsiteDomain,
   verifyWebsiteDomain, removeUnverifiedWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain
 } from "../src/domain-api.js";
 
@@ -269,4 +269,63 @@ test("does not activate a domain while its provider certificate is still pending
   });
   assert.equal(result.domain.status, "pending_provider");
   assert.equal(result.domain.ready, false);
+});
+
+
+test("takes a provider-connected domain offline before deleting its provider hostname", async () => {
+  const batches = [];
+  const db = {
+    prepare(sql) {
+      return { bind(...args) {
+        return {
+          sql, args,
+          first: async () => ({
+            id: "domain-remove", hostname: "www.example.com", status: "active",
+            provider_hostname_id: "cf-host-remove", removal_requested_at: null
+          })
+        };
+      }};
+    },
+    batch: async statements => {
+      batches.push(statements);
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+    }
+  };
+  let providerDeleted = false;
+  const result = await removeWebsiteDomain(db, cloudflareEnv, {
+    tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-remove", userId: "owner-a"
+  }, async (url, options) => {
+    assert.equal(options.method, "DELETE");
+    providerDeleted = true;
+    return new Response(JSON.stringify({ success: true, result: { id: "cf-host-remove" } }));
+  });
+  assert.equal(result.removed, true);
+  assert.equal(providerDeleted, true);
+  assert.equal(batches.length, 2);
+  assert.match(batches[0][0].sql, /removal_requested_at = COALESCE/);
+  assert.match(batches[0][0].sql, /status = 'failed'/);
+  assert.match(batches[1][1].sql, /DELETE FROM custom_domains/);
+});
+
+test("keeps the hostname reserved and offline when provider cleanup fails", async () => {
+  const batches = [];
+  const db = {
+    prepare(sql) {
+      return { bind() { return { first: async () => ({
+        id: "domain-remove", hostname: "www.example.com", status: "active",
+        provider_hostname_id: "cf-host-remove", removal_requested_at: null
+      }) }; }};
+    },
+    batch: async statements => {
+      batches.push(statements);
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+    }
+  };
+  const result = await removeWebsiteDomain(db, cloudflareEnv, {
+    tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-remove", userId: "owner-a"
+  }, async () => { throw new Error("provider offline"); });
+  assert.equal(result.response.status, 503);
+  assert.equal(result.response.statusText, "");
+  assert.equal(batches.length, 1);
+  assert.match(batches[0][0].sql, /removal_requested_at = COALESCE/);
 });
