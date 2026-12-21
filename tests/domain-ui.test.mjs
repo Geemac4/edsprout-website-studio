@@ -12,6 +12,9 @@ test("website editor includes a domain entry form and DNS instruction area", () 
   assert.match(html, /id="domain-instructions"/);
   assert.match(html, /id="domain-list"/);
   assert.match(html, /id="domain-status"/);
+  assert.match(html, /id="platform-subdomain"/);
+  assert.match(html, /id="subdomain-form"/);
+  assert.match(html, /id="subdomain-slug"/);
 });
 
 test("domain dashboard uses authenticated tenant-scoped routes and owner/admin controls", () => {
@@ -25,6 +28,8 @@ test("domain dashboard uses authenticated tenant-scoped routes and owner/admin c
   assert.match(script, /providerProvisioned \? "refresh" : "provision"/);
   assert.match(script, /providerValidationRecords/);
   assert.match(script, /providerOwnershipVerification/);
+  assert.match(script, /loadWebsiteSubdomain/);
+  assert.match(script, /subdomainPath\(\)/);
 });
 
 test("domain instructions and list have responsive mobile styling", () => {
