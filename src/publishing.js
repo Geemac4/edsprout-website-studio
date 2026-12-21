@@ -64,3 +64,18 @@ export async function prepareWebsiteRelease(db, input) {
 
   return { releaseId, releaseNumber, contentVersion: expectedVersion, status: "prepared" };
 }
+
+
+export async function listWebsiteReleases(db, tenantId, websiteId) {
+  const rows = await db.prepare(
+    "SELECT id, release_number, content_version, status, created_at, activated_at FROM website_releases WHERE tenant_id = ? AND website_id = ? ORDER BY release_number DESC LIMIT 50"
+  ).bind(tenantId, websiteId).all();
+  return (rows.results ?? []).map(row => ({
+    id: row.id,
+    releaseNumber: row.release_number,
+    contentVersion: row.content_version,
+    status: row.status,
+    createdAt: row.created_at,
+    activatedAt: row.activated_at
+  }));
+}
