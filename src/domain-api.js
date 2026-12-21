@@ -85,7 +85,9 @@ export async function lookupTxtRecords(name, fetcher = fetch) {
   const url = new URL("https://cloudflare-dns.com/dns-query");
   url.searchParams.set("name", name);
   url.searchParams.set("type", "TXT");
-  const response = await fetcher(url, { headers: { accept: "application/dns-json" } });
+  let response;
+  try { response = await fetcher(url, { headers: { accept: "application/dns-json" } }); }
+  catch { throw Object.assign(new Error("The DNS lookup service is temporarily unavailable."), { status: 503, code: "DNS_LOOKUP_UNAVAILABLE" }); }
   if (!response.ok) throw Object.assign(new Error("The DNS lookup service is temporarily unavailable."), { status: 503, code: "DNS_LOOKUP_UNAVAILABLE" });
   const body = await response.json();
   if (body.Status !== 0) return [];
