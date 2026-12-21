@@ -21,3 +21,11 @@ test("password recovery uses Better Auth request and reset endpoints", () => {
   assert.match(script, /password !== confirmation/);
   assert.match(script, /history\.replaceState/);
 });
+
+test("sign-in screen lets a client request a new verification email", () => {
+  assert.match(html, /id="resend-verification"/);
+  assert.match(html, /Resend verification email/);
+  assert.match(script, /\/api\/auth\/send-verification-email/);
+  assert.match(script, /callbackURL:/);
+  assert.match(script, /Enter your email address above first/);
+});
