@@ -20,7 +20,7 @@ function fakeDb({ authorization = { role: "owner" }, existing = null, batchResul
             sql, values,
             first: async () => {
               calls.push({ type: "first", sql, values });
-              if (sql.includes("FROM memberships m JOIN tenants")) return authorization;
+              if (sql.includes("FROM memberships m JOIN tenants")) return authorization && ["owner", "admin"].includes(authorization.role) ? authorization : null;
               if (sql.includes("FROM membership_invitations WHERE tenant_id")) return existing;
               return null;
             }
