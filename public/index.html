@@ -105,7 +105,15 @@
           <div><p class="eyebrow">WEBSITE CONTENT</p><h2 id="editor-title">Business information</h2><p id="editor-subtitle">Update the details visitors see on your website.</p></div>
           <div class="website-actions"><button class="secondary-button" id="preview-draft" type="button">Preview draft</button><button class="secondary-button" id="close-editor" type="button">Back to websites</button></div>
         </div>
-        <div class="editor-note">Changes are saved to your website draft. Publishing will be added as a separate step.</div>
+        <div class="editor-note">Changes are saved to your website draft. Preparing a release creates a fixed version for review. It does not make the website public.</div>
+        <section class="release-panel" aria-labelledby="release-heading">
+          <div class="subsection-heading">
+            <div><p class="eyebrow">VERSION HISTORY</p><h3 id="release-heading">Website releases</h3><p>Prepare a numbered, read-only version of your saved website.</p></div>
+            <button class="primary-button" id="prepare-release" type="button">Prepare release</button>
+          </div>
+          <p class="release-status" id="release-status" role="status" aria-live="polite">No release prepared yet.</p>
+          <div id="release-list" class="release-list"><p class="field-hint">Release history will appear here.</p></div>
+        </section>
         <form id="business-info-form">
           <div class="form-grid">
             <label>Business name<input name="businessName" maxlength="120" autocomplete="organization"></label>
