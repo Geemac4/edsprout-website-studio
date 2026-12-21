@@ -6,14 +6,14 @@ import {
 } from "../src/subdomains.js";
 
 const env = {
-  PLATFORM_SUBDOMAIN_BASE: "sites.edsprout.test",
+  PLATFORM_SUBDOMAIN_BASE: "edsprout.test",
   PLATFORM_SUBDOMAIN_READY: "true"
 };
 
 test("builds a normalized client address under the configured EdSprout base domain", () => {
   assert.deepEqual(buildPlatformSubdomainHostname("My-Business", env.PLATFORM_SUBDOMAIN_BASE), {
     slug: "my-business",
-    hostname: "my-business.sites.edsprout.test"
+    hostname: "my-business.edsprout.test"
   });
 });
 
@@ -24,8 +24,8 @@ test("rejects invalid and reserved subdomain labels", () => {
 });
 
 test("does not enable customer subdomains before the wildcard host is ready", () => {
-  assert.deepEqual(getPlatformSubdomainConfig({ PLATFORM_SUBDOMAIN_BASE: "sites.edsprout.test" }), {
-    baseDomain: "sites.edsprout.test",
+  assert.deepEqual(getPlatformSubdomainConfig({ PLATFORM_SUBDOMAIN_BASE: "edsprout.test" }), {
+    baseDomain: "edsprout.test",
     available: false
   });
   assert.equal(getPlatformSubdomainConfig({ PLATFORM_SUBDOMAIN_BASE: "not a domain", PLATFORM_SUBDOMAIN_READY: "true" }).available, false);
@@ -36,14 +36,14 @@ test("returns the current website address without exposing unrelated workspace d
     prepare(sql) {
       assert.match(sql, /website_subdomains/);
       return { bind(...values) { return { first: async () => ({
-        id: "sub-a", slug: "my-business", hostname: "my-business.sites.edsprout.test",
+        id: "sub-a", slug: "my-business", hostname: "my-business.edsprout.test",
         status: "active", created_at: "2026-12-21", updated_at: "2026-12-21"
       }) }; }};
     }
   };
   const result = await getWebsiteSubdomain(db, "tenant-a", "site-a", env);
   assert.equal(result.available, true);
-  assert.equal(result.subdomain.url, "https://my-business.sites.edsprout.test");
+  assert.equal(result.subdomain.url, "https://my-business.edsprout.test");
 });
 
 test("creates a website subdomain and records an audit event in one batch", async () => {
@@ -65,7 +65,7 @@ test("creates a website subdomain and records an audit event in one batch", asyn
   const result = await setWebsiteSubdomain(db, env, {
     tenantId: "tenant-a", websiteId: "site-a", userId: "owner-a", slug: "My Business"
   });
-  assert.equal(result.subdomain.hostname, "my-business.sites.edsprout.test");
+  assert.equal(result.subdomain.hostname, "my-business.edsprout.test");
   assert.equal(statements.length, 2);
   assert.match(statements[0].sql, /INSERT INTO website_subdomains/);
   assert.ok(statements[1].args.includes("subdomain.created"));
@@ -87,7 +87,7 @@ test("rejects a claimed subdomain without changing another website", async () =>
 
 test("does not create an address before EdSprout wildcard hosting is enabled", async () => {
   const result = await setWebsiteSubdomain({ prepare() { throw new Error("must not write"); } }, {
-    PLATFORM_SUBDOMAIN_BASE: "sites.edsprout.test"
+    PLATFORM_SUBDOMAIN_BASE: "edsprout.test"
   }, { tenantId: "tenant-a", websiteId: "site-a", userId: "owner-a", slug: "business" });
   assert.equal(result.response.status, 503);
 });
@@ -97,7 +97,7 @@ test("removes the address and writes an audit event", async () => {
   const db = {
     prepare(sql) {
       return { bind(...args) { return { sql, args, first: async () => ({
-        id: "sub-a", hostname: "my-business.sites.edsprout.test"
+        id: "sub-a", hostname: "my-business.edsprout.test"
       }) }; }};
     },
     batch: async value => {
