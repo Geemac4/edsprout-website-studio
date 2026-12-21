@@ -14,9 +14,9 @@
 
 ## Upload consistency
 
-The future upload handler will stream the request body to a private R2 bucket under a server-generated key, then insert the metadata row and audit event in a D1 batch. If the D1 write fails after the object upload, the handler must attempt to delete the just-uploaded object and log a safe operational error. It must not report success unless both storage and metadata are committed.
+The upload handler is implemented and accepts one multipart `image` field. It validates the declared type, file size and file signature, writes the image to a private R2 binding under a server-generated key, then inserts the metadata row and audit event in a D1 batch. If the D1 write fails after the object upload, it attempts to delete the just-uploaded object and logs only safe identifiers. It does not report success unless both storage and metadata are committed. The current implementation buffers a bounded file of at most 5 MB in the Worker before writing it to R2.
 
-Deletion must first mark the asset as pending deletion or soft-deleted in D1 with an audit event, then delete the R2 object. A cleanup/retry mechanism is required for interrupted deletes. Never delete an object based solely on a client-supplied key.
+Deletion marks the asset as soft-deleted in D1 with an audit event, then deletes the R2 object. If object deletion fails, the soft-deleted row is retained so a repeated delete request can retry cleanup. Never delete an object based solely on a client-supplied key. Editor previews are streamed through an authenticated Worker route with private no-store headers.
 
 ## Provisioning boundary
 
@@ -24,4 +24,4 @@ The schema, validation rules and API design can be built and tested before Cloud
 
 ## Not implemented yet
 
-No upload/list/delete HTTP endpoints, R2 binding, image transformation, public CDN URL, or media picker UI is active yet. These must be added together with end-to-end authorization and storage tests rather than presenting a nonfunctional upload control.
+The authenticated upload/list/preview/delete HTTP handlers and unit tests are implemented. The R2 binding is not configured, so uploads correctly fail closed with `MEDIA_NOT_CONFIGURED`. No public CDN URL, image transformation or media picker UI is active yet. Public image delivery remains a separate publishing-stage decision.
