@@ -7,13 +7,13 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains", "website_releases"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
 assert {"tenant_id", "website_id", "content_key", "content_json", "updated_by"} <= cols
 website_cols = {row[1] for row in db.execute("PRAGMA table_info(websites)")}
-assert "last_write_id" in website_cols
+assert {"last_write_id", "current_release_id"} <= website_cols
 
 invite_cols = {row[1] for row in db.execute("PRAGMA table_info(membership_invitations)")}
 assert {"tenant_id", "email_normalized", "role", "token_hash", "expires_at", "accepted_at", "revoked_at"} <= invite_cols
@@ -51,6 +51,27 @@ db.execute("INSERT INTO membership_invitations (id, tenant_id, email_normalized,
 try:
     db.execute("INSERT INTO membership_invitations (id, tenant_id, email_normalized, role, token_hash, invited_by, expires_at) VALUES ('invite-b','tenant-a','owner@example.test','owner','hash-b','operator-a','2027-01-01T00:00:00Z')")
     raise AssertionError("Owner role invitation was accepted")
+except sqlite3.IntegrityError:
+    pass
+
+
+release_cols = {row[1] for row in db.execute("PRAGMA table_info(website_releases)")}
+assert {"tenant_id", "website_id", "release_number", "content_version", "snapshot_json", "status", "created_by"} <= release_cols
+db.execute("INSERT INTO website_releases (id,tenant_id,website_id,release_number,content_version,snapshot_json,created_by) VALUES ('release-a','tenant-a','site-a',1,1,'{}','user-a')")
+db.execute("UPDATE websites SET current_release_id='release-a' WHERE id='site-a' AND tenant_id='tenant-a'")
+try:
+    db.execute("UPDATE websites SET current_release_id='release-a' WHERE id='site-b' AND tenant_id='tenant-b'")
+    raise AssertionError("A website was allowed to point at another tenant's release")
+except sqlite3.IntegrityError:
+    pass
+try:
+    db.execute("UPDATE website_releases SET snapshot_json='{\"changed\":true}' WHERE id='release-a'")
+    raise AssertionError("Release snapshot was mutable")
+except sqlite3.IntegrityError:
+    pass
+try:
+    db.execute("DELETE FROM website_releases WHERE id='release-a'")
+    raise AssertionError("Release history was deletable")
 except sqlite3.IntegrityError:
     pass
 
