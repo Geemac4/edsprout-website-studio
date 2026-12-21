@@ -129,9 +129,10 @@ export async function activateWebsiteRelease(db, media, input) {
   if (row.status === "active" && row.current_release_id === releaseId) {
     return { releaseId, releaseNumber: row.release_number, status: "active", alreadyActive: true };
   }
-  if (row.status !== "prepared") {
-    throw Object.assign(new Error("Only a prepared release can be activated."), { status: 409, code: "RELEASE_NOT_PREPARED" });
+  if (!["prepared", "superseded"].includes(row.status)) {
+    throw Object.assign(new Error("Only a prepared or previous release can be activated."), { status: 409, code: "RELEASE_NOT_ACTIVATABLE" });
   }
+  const restoring = row.status === "superseded";
 
   let snapshot;
   try { snapshot = JSON.parse(row.snapshot_json); }
@@ -173,11 +174,11 @@ export async function activateWebsiteRelease(db, media, input) {
       "UPDATE website_releases SET status = 'active', activated_at = ? WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'prepared' AND EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND current_release_id = ?)"
     ).bind(now, releaseId, tenantId, websiteId, tenantId, websiteId, releaseId),
     db.prepare(
-      "INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'release.activated', 'website_release', ?, ? WHERE EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'active')"
+      "INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, ?, 'website_release', ?, ? WHERE EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'active')"
     ).bind(crypto.randomUUID(), tenantId, userId, releaseId, JSON.stringify({ releaseNumber: row.release_number, contentVersion: row.content_version }), releaseId, tenantId, websiteId)
   ]);
   if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1 || results[2]?.meta?.changes !== 1 || results[3]?.meta?.changes !== 1) {
     throw Object.assign(new Error("The release could not be activated. Refresh the release history and try again."), { status: 409, code: "RELEASE_ACTIVATION_FAILED" });
   }
-  return { releaseId, releaseNumber: row.release_number, status: "active", activatedAt: now };
+  return { releaseId, releaseNumber: row.release_number, status: "active", activatedAt: now, restored: restoring };
 }
