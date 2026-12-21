@@ -13,3 +13,7 @@ migrations_dir = "migrations"
 # [[services]]
 # binding = "IDENTITY"
 # service = "edsprout-identity-adapter"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
