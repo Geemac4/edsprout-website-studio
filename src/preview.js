@@ -119,7 +119,7 @@ ${pages.length ? `<section id="pages"><h2>Our pages</h2><div class="cards">${pag
 ${products.length ? `<section id="offerings"><h2>What we offer</h2><div class="cards">${productMarkup}</div></section>` : ""}
 ${galleryMarkup ? `<section id="gallery"><h2>Gallery</h2><div class="gallery">${galleryMarkup}</div></section>` : ""}
 ${address || phone || email || hours || whatsappHref || socialLinks.length ? `<section id="contact"><h2>Find us</h2><div class="details">${address ? `<p><strong>Address:</strong> ${address}</p>` : ""}${phone ? `<p><strong>Phone:</strong> ${phoneHref ? `<a href="${escapeHtml(phoneHref)}">${phone}</a>` : phone}</p>` : ""}${email ? `<p><strong>Email:</strong> ${emailHref ? `<a href="${escapeHtml(emailHref)}">${email}</a>` : email}</p>` : ""}${hours ? `<p><strong>Opening hours:</strong> ${hours}</p>` : ""}${whatsappHref ? `<p><strong>WhatsApp:</strong> <a href="${escapeHtml(whatsappHref)}" target="_blank" rel="noopener noreferrer">Chat with us</a></p>` : ""}${socialMarkup ? `<div><strong>Follow us</strong><div class="social-links">${socialMarkup}</div></div>` : ""}</div></section>` : ""}
-</main><footer>${title} · Draft preview by EdSprout Website Studio</footer></body></html>`;
+</main><footer>${title}${scope.publicReleaseId ? " · Powered by EdSprout" : " · Draft preview by EdSprout Website Studio"}</footer></body></html>`;
 }
 
 export async function getWebsitePreview(db, identity, tenantId, websiteId) {
