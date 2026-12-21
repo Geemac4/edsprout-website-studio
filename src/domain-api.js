@@ -183,7 +183,7 @@ export async function refreshCloudflareDomain(db, env, input) {
   const row = await db.prepare(
     "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
   ).bind(input.domainId, input.tenantId, input.websiteId).first();
-  if (!row || !row.provider_hostname_id || !["pending_provider", "active"].includes(row.status)) {
+  if (!row || !row.provider_hostname_id || !["pending_provider", "active", "failed"].includes(row.status)) {
     return { response: errorResponse(409, "DOMAIN_PROVIDER_NOT_STARTED", "Hosting setup has not been started for this domain yet.") };
   }
 
@@ -192,9 +192,9 @@ export async function refreshCloudflareDomain(db, env, input) {
   const expectedTarget = String(env.CLOUDFLARE_SAAS_TARGET ?? "").toLowerCase().replace(/[.]$/, "");
   const ready = isCloudflareHostnameReady(provider, cnameTargets, row.hostname, expectedTarget);
   const now = new Date().toISOString();
-  const nextStatus = ready ? "active" : row.status;
+  const nextStatus = ready ? "active" : row.status === "active" ? "failed" : row.status;
   const statements = [
-    db.prepare("UPDATE custom_domains SET status = ?, certificate_status = ?, provider_hostname_status = ?, provider_validation_json = ?, provider_ownership_json = ?, provider_cname_target = ?, provider_checked_at = ?, activated_at = CASE WHEN ? = 'active' THEN COALESCE(activated_at, ?) ELSE activated_at END, is_primary = CASE WHEN ? = 'active' AND NOT EXISTS (SELECT 1 FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND is_primary = 1 AND id <> ?) THEN 1 ELSE is_primary END WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND status IN ('pending_provider','active')")
+    db.prepare("UPDATE custom_domains SET status = ?, certificate_status = ?, provider_hostname_status = ?, provider_validation_json = ?, provider_ownership_json = ?, provider_cname_target = ?, provider_checked_at = ?, activated_at = CASE WHEN ? = 'active' THEN COALESCE(activated_at, ?) ELSE activated_at END, is_primary = CASE WHEN ? = 'active' AND NOT EXISTS (SELECT 1 FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND is_primary = 1 AND id <> ?) THEN 1 ELSE is_primary END WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND status IN ('pending_provider','active','failed')")
       .bind(nextStatus, provider.certificateStatus, provider.hostnameStatus, JSON.stringify(provider.validationRecords), provider.ownershipVerification ? JSON.stringify(provider.ownershipVerification) : null, provider.cname.value, now, nextStatus, now, nextStatus, input.tenantId, input.websiteId, input.domainId, input.domainId, input.tenantId, input.websiteId, row.provider_hostname_id),
     db.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'domain.activated', 'custom_domain', ?, ? WHERE EXISTS (SELECT 1 FROM custom_domains WHERE id = ? AND status = 'active' AND activated_at = ?)")
       .bind(crypto.randomUUID(), input.tenantId, input.userId, input.domainId, JSON.stringify({ hostname: row.hostname }), input.domainId, now)
