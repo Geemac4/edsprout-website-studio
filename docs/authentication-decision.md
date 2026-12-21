@@ -48,13 +48,13 @@ This is an architecture decision, not a live integration. `src/identity.js` rema
 
 ## EdSprout user identity mapping
 
-The authentication provider's stable user ID is an external identity subject, not the primary key used by EdSprout authorization tables. The Worker must resolve that subject through `users.identity_subject` and require all of the following before granting application access:
+The current `src/identity.js` adapter is temporary scaffolding for an external identity service. It validates the returned identity subject, verified email and active EdSprout account mapping through `users.identity_subject`. This remains fail-closed and is not the selected production integration.
 
-- The identity provider has validated the session server-side.
-- The provider confirms `emailVerified === true`.
-- An active EdSprout user row exists for that exact identity subject.
-- The provider email matches the provisioned EdSprout account email after trim and case normalization.
+The selected production design runs Better Auth inside this same Worker and maps Better Auth's user model to the existing EdSprout `users` table. In that design, Better Auth's stable `user.id` is the same primary key used by memberships, audit records and platform-operator records. The production session lookup will:
 
-The Worker then uses the internal `users.id` for memberships, platform-operator checks and audit events. Unknown, disabled or email-mismatched accounts fail closed. This preserves existing foreign keys and avoids treating a third-party authentication ID as an application authorization identity.
+- Validate the session using Better Auth on the server.
+- Require a verified email address.
+- Resolve the Better Auth user ID to an active EdSprout user row.
+- Require the authenticated email to match the active account email after trim and case normalization.
 
-For Better Auth, the stable `user.id` becomes the external identity subject. Account provisioning must explicitly set or link `users.identity_subject` through a trusted server-side process. Do not accept this link from a browser request.
+Do not trust identity claims supplied by the browser. Do not expose public account provisioning or accept a user-ID link from a browser request. Before switching from the temporary adapter, generate and review the exact pinned Better Auth schema and custom mapping, then update the identity code and its tests together.
