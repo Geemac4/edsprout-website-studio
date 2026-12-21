@@ -200,7 +200,7 @@ function releaseRouteEnv(role = "owner") {
                 if (sql.includes("SELECT id, email FROM users")) return { id: "client-1", email: "client@example.test" };
                 if (sql.includes("SELECT m.role")) return { role };
                 if (sql.includes("SELECT id, status, content_version")) return { id: "site-1", status: "draft", content_version: 3, current_release_id: null };
-                if (sql.includes("COALESCE(MAX(release_number)")) return { latest: 1 };
+                if (sql.includes("SELECT release_number FROM website_releases WHERE id = ?")) return { release_number: 2 };
                 return null;
               },
               all: async () => sql.includes("FROM site_content")
