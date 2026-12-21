@@ -204,7 +204,9 @@ export default {
         if (request.method === "POST" && !domainId) {
           let body;
           try { body = await request.json(); } catch { return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON."); }
-          const result = await addWebsiteDomain(env.DB, { tenantId, websiteId, userId: identity.userId, hostname: body?.hostname });
+          const reservedHostnames = [env.PLATFORM_SUBDOMAIN_BASE, env.CLOUDFLARE_SAAS_TARGET];
+          try { reservedHostnames.push(new URL(env.APP_BASE_URL).hostname); } catch { /* APP_BASE_URL validation is handled during deployment */ }
+          const result = await addWebsiteDomain(env.DB, { tenantId, websiteId, userId: identity.userId, hostname: body?.hostname, reservedHostnames });
           if (result.response) return result.response;
           return json(result, 201);
         }
