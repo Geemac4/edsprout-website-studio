@@ -15,6 +15,7 @@ This keeps each client's content and media scoped to its tenant while allowing E
 - Every referenced image must still be active in that website's media library when the release is prepared.
 - Release snapshots and media manifests cannot be edited or deleted through ordinary SQL operations.
 - Every prepare and activation action creates an audit event.
+- Release numbers are assigned inside the guarded D1 insert using the current per-website maximum, rather than a separate read followed by a write. The unique tenant/website/release-number constraint remains the final collision guard.
 
 ## Public delivery model
 
@@ -51,7 +52,7 @@ This keeps each client's content and media scoped to its tenant while allowing E
 - Cloudflare D1 and private R2 resources must be created and configured.
 - Cloudflare for SaaS must be connected to a zone controlled by EdSprout.
 - DNS ownership verification and custom-hostname provisioning workflows must be completed and tested.
-- An EdSprout-provided subdomain routing option still needs to be implemented.
+- The EdSprout-provided subdomain registry and dashboard flow are implemented. Wildcard DNS, Worker routing, TLS and deployed end-to-end checks still need to be configured before those addresses can be enabled.
 - End-to-end rollback testing must be completed against the deployed D1 and R2 resources.
 - End-to-end tests must run against a deployed Worker, D1, R2 and real test hostname.
 - Authentication, email delivery, security headers, rate limits, backup and operational monitoring must be verified in the deployed environment.
