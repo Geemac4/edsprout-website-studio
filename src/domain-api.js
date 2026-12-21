@@ -53,6 +53,18 @@ export async function addWebsiteDomain(db, input) {
   try { hostname = normalizeHostname(input.hostname); }
   catch (error) { return { response: errorResponse(400, "INVALID_HOSTNAME", error.message) }; }
 
+  const reservedBases = Array.isArray(input.reservedHostnames) ? input.reservedHostnames : [];
+  for (const candidate of reservedBases) {
+    try {
+      const reserved = normalizeHostname(candidate);
+      if (hostname === reserved || hostname.endsWith("." + reserved)) {
+        return { response: errorResponse(400, "EDSPROUT_HOSTNAME_RESERVED", "That address belongs to EdSprout's own platform. Connect a domain your business controls instead.") };
+      }
+    } catch {
+      // Ignore invalid optional reserved-host configuration and keep normal validation strict.
+    }
+  }
+
   const token = createToken();
   const tokenHash = await hashToken(token);
   const id = crypto.randomUUID();
