@@ -15,7 +15,7 @@ function readContent(rows) {
   return Object.fromEntries(items.map(item => [item.key, JSON.parse(item.value)]));
 }
 
-export function renderWebsitePreview(website, rows) {
+export function renderWebsitePreview(website, rows, scope = {}) {
   const content = readContent(rows);
   const site = content.site ?? {};
   const pages = Array.isArray(content.pages) ? content.pages.filter(page => page.visible !== false) : [];
@@ -33,22 +33,32 @@ export function renderWebsitePreview(website, rows) {
   const email = escapeHtml(site.email || "");
   const hours = escapeHtml(site.openingHours || "");
   const values = Array.isArray(site.coreValues) ? site.coreValues : [];
+  const mediaUrl = assetId => assetId && scope.tenantId && scope.websiteId
+    ? `/api/workspaces/${encodeURIComponent(scope.tenantId)}/websites/${encodeURIComponent(scope.websiteId)}/media/${encodeURIComponent(assetId)}`
+    : "";
+  const logoUrl = mediaUrl(site.logoAssetId);
+  const heroUrl = mediaUrl(site.heroAssetId);
+  const gallery = Array.isArray(site.galleryAssetIds) ? site.galleryAssetIds.map(mediaUrl).filter(Boolean) : [];
   const pageMarkup = pages.map(page => `<article class="page"><h3>${escapeHtml(page.title)}</h3><p>${escapeHtml(page.body)}</p></article>`).join("");
-  const productMarkup = products.map(product => `<article class="product"><h3>${escapeHtml(product.name)}</h3>${product.description ? `<p>${escapeHtml(product.description)}</p>` : ""}${product.price !== undefined ? `<strong>${escapeHtml(product.price)}</strong>` : ""}</article>`).join("");
+  const productMarkup = products.map(product => `<article class="product">${product.imageAssetId && mediaUrl(product.imageAssetId) ? `<img class="product-image" src="${escapeHtml(mediaUrl(product.imageAssetId))}" alt="${escapeHtml(product.name)}" loading="lazy">` : ""}<h3>${escapeHtml(product.name)}</h3>${product.description ? `<p>${escapeHtml(product.description)}</p>` : ""}${product.price !== undefined ? `<strong>${escapeHtml(product.price)}</strong>` : ""}</article>`).join("");
   const valuesMarkup = values.map(value => `<li>${escapeHtml(value)}</li>`).join("");
+  const galleryMarkup = gallery.map((url, index) => `<img class="gallery-image" src="${escapeHtml(url)}" alt="Gallery image ${index + 1}" loading="lazy">`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="${description}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'self'">
+<meta name="description" content="${description}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'self'">
 <title>${title}</title><style>
 :root{--primary:${colour("primary","#174d3e")};--secondary:${colour("secondary","#c99a45")};--background:${colour("background","#ffffff")};--text:${colour("text","#243b30")};--accent:${colour("accent","#edf3ed")}
 *{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}.preview-banner{padding:10px 18px;background:#fff4d9;color:#6a4e16;text-align:center;font-size:12px;font-weight:700}
 header{padding:64px 22px;background:var(--primary);color:#fff;text-align:center}header .descriptor{margin:0 0 8px;color:var(--secondary);font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}h1{max-width:850px;margin:0 auto;font:500 clamp(34px,6vw,58px)/1.12 Georgia,serif}header .tagline{margin:16px auto 0;max-width:650px;color:#f2f5f1;font-size:18px}header .description{max-width:650px;margin:12px auto 0;color:#e2ebe4;font-size:14px}
-main{width:min(100% - 36px,980px);margin:0 auto;padding:38px 0 70px}section{margin:0 0 42px}h2{margin:0 0 16px;color:var(--primary);font:500 30px Georgia,serif}.about{padding:24px;background:var(--accent);border-radius:14px;white-space:pre-wrap}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.page,.product{padding:19px;border:1px solid #e4e9e3;border-radius:12px;white-space:pre-wrap}h3{margin:0 0 8px;color:var(--primary);font-size:17px}p{margin:0 0 10px}.product strong{color:var(--primary)}.details{display:grid;gap:8px;padding:22px;background:var(--accent);border-radius:12px}.values{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}.values li{padding:6px 11px;background:var(--accent);border-radius:20px;font-size:13px}footer{padding:24px;text-align:center;background:var(--primary);color:#fff;font-size:12px}@media(max-width:600px){header{padding:45px 18px}main{width:min(100% - 28px,980px)}h2{font-size:26px}}
+main{width:min(100% - 36px,980px);margin:0 auto;padding:38px 0 70px}section{margin:0 0 42px}h2{margin:0 0 16px;color:var(--primary);font:500 30px Georgia,serif}.about{padding:24px;background:var(--accent);border-radius:14px;white-space:pre-wrap}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.page,.product{padding:19px;border:1px solid #e4e9e3;border-radius:12px;white-space:pre-wrap}h3{margin:0 0 8px;color:var(--primary);font-size:17px}p{margin:0 0 10px}.product strong{color:var(--primary)}.product-image{width:100%;max-height:240px;object-fit:cover;border-radius:9px;margin-bottom:12px}.hero-image{width:min(100%,760px);max-height:340px;object-fit:cover;border-radius:14px;margin:26px auto 0;display:block}.logo-image{width:86px;height:86px;object-fit:contain;margin:0 auto 18px;display:block}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.gallery-image{width:100%;height:190px;object-fit:cover;border-radius:10px}.details{display:grid;gap:8px;padding:22px;background:var(--accent);border-radius:12px}.values{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}.values li{padding:6px 11px;background:var(--accent);border-radius:20px;font-size:13px}footer{padding:24px;text-align:center;background:var(--primary);color:#fff;font-size:12px}@media(max-width:600px){header{padding:45px 18px}main{width:min(100% - 28px,980px)}h2{font-size:26px}}
 </style></head><body><div class="preview-banner">PRIVATE PREVIEW · Only you can view this draft while signed in. This is not a published website.</div>
-<header><p class="descriptor">${descriptor}</p><h1>${title}</h1>${tagline ? `<p class="tagline">${tagline}</p>` : ""}${description ? `<p class="description">${description}</p>` : ""}</header><main>
+<header>${logoUrl ? `<img class="logo-image" src="${escapeHtml(logoUrl)}" alt="${title} logo">` : ""}<p class="descriptor">${descriptor}</p><h1>${title}</h1>${tagline ? `<p class="tagline">${tagline}</p>` : ""}${description ? `<p class="description">${description}</p>` : ""}${heroUrl ? `<img class="hero-image" src="${escapeHtml(heroUrl)}" alt="${title}">` : ""}</header><main>
 ${about ? `<section><h2>About us</h2><div class="about">${about}</div></section>` : ""}
+${site.vision ? `<section><h2>Our vision</h2><div class="about">${escapeHtml(site.vision)}</div></section>` : ""}
+${site.mission ? `<section><h2>Our mission</h2><div class="about">${escapeHtml(site.mission)}</div></section>` : ""}
 ${valuesMarkup ? `<section><h2>What matters to us</h2><ul class="values">${valuesMarkup}</ul></section>` : ""}
 ${pages.length ? `<section><h2>Our pages</h2><div class="cards">${pageMarkup}</div></section>` : ""}
 ${products.length ? `<section><h2>What we offer</h2><div class="cards">${productMarkup}</div></section>` : ""}
+${galleryMarkup ? `<section><h2>Gallery</h2><div class="gallery">${galleryMarkup}</div></section>` : ""}
 ${address || phone || email || hours ? `<section><h2>Find us</h2><div class="details">${address ? `<p><strong>Address:</strong> ${address}</p>` : ""}${phone ? `<p><strong>Phone:</strong> ${phone}</p>` : ""}${email ? `<p><strong>Email:</strong> ${email}</p>` : ""}${hours ? `<p><strong>Opening hours:</strong> ${hours}</p>` : ""}</div></section>` : ""}
 </main><footer>${title} · Draft preview by EdSprout Website Studio</footer></body></html>`;
 }
@@ -61,10 +71,10 @@ export async function getWebsitePreview(db, identity, tenantId, websiteId) {
   if (!website) return errorResponse(404, "WEBSITE_NOT_FOUND", "Website not found.");
   const rows = await db.prepare("SELECT content_key, content_json FROM site_content WHERE tenant_id = ? AND website_id = ? ORDER BY content_key")
     .bind(tenantId, websiteId).all();
-  const html = renderWebsitePreview(website, rows.results ?? []);
+  const html = renderWebsitePreview(website, rows.results ?? [], { tenantId, websiteId });
   return new Response(html, { status: 200, headers: {
     "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store",
     "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
-    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'self'"
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'self'"
   }});
 }
