@@ -8,6 +8,37 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function safePhoneHref(value) {
+  const digits = String(value ?? "").replace(/[^0-9+]/g, "");
+  return /^\+?[0-9]{7,15}$/.test(digits) ? `tel:${digits}` : "";
+}
+
+function safeEmailHref(value) {
+  const email = String(value ?? "").trim();
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) ? `mailto:${email}` : "";
+}
+
+function safeWhatsAppHref(value) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15 ? `https://wa.me/${digits}` : "";
+}
+
+function safeSocialLinks(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const allowed = ["facebook", "instagram", "tiktok", "youtube", "linkedin", "x", "twitter"];
+  return allowed.flatMap(key => {
+    const raw = value[key];
+    if (typeof raw !== "string" || raw.length > 2048) return [];
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return [];
+      return [{ label: key === "x" ? "X" : key[0].toUpperCase() + key.slice(1), href: url.href }];
+    } catch {
+      return [];
+    }
+  });
+}
+
 function readContent(rows) {
   const items = (rows ?? []).map(row => ({ key: row.content_key, value: row.content_json }));
   const problem = validateContentItems(items);
@@ -32,6 +63,10 @@ export function renderWebsitePreview(website, rows, scope = {}) {
   const phone = escapeHtml(site.phone || "");
   const email = escapeHtml(site.email || "");
   const hours = escapeHtml(site.openingHours || "");
+  const phoneHref = safePhoneHref(site.phone);
+  const emailHref = safeEmailHref(site.email);
+  const whatsappHref = safeWhatsAppHref(site.whatsapp || site.phone);
+  const socialLinks = safeSocialLinks(site.socialLinks);
   const values = Array.isArray(site.coreValues) ? site.coreValues : [];
   const mediaUrl = assetId => assetId && scope.tenantId && scope.websiteId
     ? `/api/workspaces/${encodeURIComponent(scope.tenantId)}/websites/${encodeURIComponent(scope.websiteId)}/media/${encodeURIComponent(assetId)}`
@@ -43,22 +78,31 @@ export function renderWebsitePreview(website, rows, scope = {}) {
   const productMarkup = products.map(product => `<article class="product">${product.imageAssetId && mediaUrl(product.imageAssetId) ? `<img class="product-image" src="${escapeHtml(mediaUrl(product.imageAssetId))}" alt="${escapeHtml(product.name)}" loading="lazy">` : ""}<h3>${escapeHtml(product.name)}</h3>${product.description ? `<p>${escapeHtml(product.description)}</p>` : ""}${product.price !== undefined ? `<strong>${escapeHtml(product.price)}</strong>` : ""}</article>`).join("");
   const valuesMarkup = values.map(value => `<li>${escapeHtml(value)}</li>`).join("");
   const galleryMarkup = gallery.map((url, index) => `<img class="gallery-image" src="${escapeHtml(url)}" alt="Gallery image ${index + 1}" loading="lazy">`).join("");
+  const navItems = [
+    about ? ["about", "About"] : null,
+    pages.length ? ["pages", "Pages"] : null,
+    products.length ? ["offerings", "What we offer"] : null,
+    galleryMarkup ? ["gallery", "Gallery"] : null,
+    address || phone || email || hours || whatsappHref || socialLinks.length ? ["contact", "Contact"] : null
+  ].filter(Boolean);
+  const navMarkup = navItems.length ? `<nav aria-label="Main navigation" class="site-nav">${navItems.map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</nav>` : "";
+  const socialMarkup = socialLinks.map(link => `<a href="${escapeHtml(link.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a>`).join(" · ");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${description}"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'self'">
 <title>${title}</title><style>
 :root{--primary:${colour("primary","#174d3e")};--secondary:${colour("secondary","#c99a45")};--background:${colour("background","#ffffff")};--text:${colour("text","#243b30")};--accent:${colour("accent","#edf3ed")}
 *{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}.preview-banner{padding:10px 18px;background:#fff4d9;color:#6a4e16;text-align:center;font-size:12px;font-weight:700}
-header{padding:58px 22px 54px;background:var(--primary);color:#fff;text-align:center}header .descriptor{margin:0 0 10px;color:var(--secondary);font-size:12px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}h1{max-width:850px;margin:0 auto;font:500 clamp(36px,6vw,62px)/1.08 Georgia,serif;letter-spacing:-.02em}header .tagline{margin:17px auto 0;max-width:650px;color:#f2f5f1;font:italic 19px/1.5 Georgia,serif}header .description{max-width:650px;margin:13px auto 0;color:#e2ebe4;font-size:14px;line-height:1.8}
+header{padding:58px 22px 54px;background:var(--primary);color:#fff;text-align:center}.site-nav{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 23px;padding:15px 18px;background:var(--background);border-bottom:1px solid #e4e9e3}.site-nav a,.details a{color:var(--primary);font-weight:650;text-decoration:none}.site-nav a:hover,.details a:hover{text-decoration:underline}header .descriptor{margin:0 0 10px;color:var(--secondary);font-size:12px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}h1{max-width:850px;margin:0 auto;font:500 clamp(36px,6vw,62px)/1.08 Georgia,serif;letter-spacing:-.02em}header .tagline{margin:17px auto 0;max-width:650px;color:#f2f5f1;font:italic 19px/1.5 Georgia,serif}header .description{max-width:650px;margin:13px auto 0;color:#e2ebe4;font-size:14px;line-height:1.8}
 main{width:min(100% - 40px,1080px);margin:0 auto;padding:48px 0 76px}section{margin:0 0 52px;scroll-margin-top:20px}h2{margin:0 0 19px;color:var(--primary);font:500 clamp(27px,4vw,34px)/1.2 Georgia,serif}.about{padding:25px 27px;background:var(--accent);border-radius:14px;white-space:pre-wrap;line-height:1.8}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:17px}.page,.product{padding:19px;border:1px solid #e4e9e3;border-radius:13px;background:var(--background);white-space:pre-wrap;overflow:hidden}.page{background:var(--accent);border-color:transparent}h3{margin:0 0 9px;color:var(--primary);font-size:17px}p{margin:0 0 10px;line-height:1.7}.product strong{display:inline-block;margin-top:7px;color:var(--primary);font-size:16px}.product-image{width:100%;height:210px;object-fit:cover;border-radius:9px;margin-bottom:14px;background:var(--accent)}.hero-image{width:min(100%,820px);max-height:390px;object-fit:cover;border-radius:16px;margin:30px auto 0;display:block}.logo-image{width:90px;height:90px;object-fit:contain;margin:0 auto 18px;display:block}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:13px}.gallery-image{width:100%;height:210px;object-fit:cover;border-radius:11px;background:var(--accent)}.details{display:grid;gap:9px;padding:23px 25px;background:var(--accent);border-radius:13px}.details p{margin:0;overflow-wrap:anywhere}.values{display:flex;flex-wrap:wrap;gap:9px;padding:0;list-style:none}.values li{padding:8px 13px;background:var(--accent);border:1px solid #e4e9e3;border-radius:20px;font-size:13px}footer{padding:27px 20px;text-align:center;background:var(--primary);color:#fff;font-size:12px;letter-spacing:.02em}@media(max-width:600px){header{padding:45px 18px}main{width:min(100% - 30px,1080px);padding:35px 0 55px}h2{font-size:27px}.about{padding:20px}.product-image{height:190px}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery-image{height:150px}}</style></head><body><div class="preview-banner">PRIVATE PREVIEW · Only you can view this draft while signed in. This is not a published website.</div>
-<header>${logoUrl ? `<img class="logo-image" src="${escapeHtml(logoUrl)}" alt="${title} logo">` : ""}<p class="descriptor">${descriptor}</p><h1>${title}</h1>${tagline ? `<p class="tagline">${tagline}</p>` : ""}${description ? `<p class="description">${description}</p>` : ""}${heroUrl ? `<img class="hero-image" src="${escapeHtml(heroUrl)}" alt="${title}">` : ""}</header><main>
-${about ? `<section><h2>About us</h2><div class="about">${about}</div></section>` : ""}
+<header>${logoUrl ? `<img class="logo-image" src="${escapeHtml(logoUrl)}" alt="${title} logo">` : ""}<p class="descriptor">${descriptor}</p><h1>${title}</h1>${tagline ? `<p class="tagline">${tagline}</p>` : ""}${description ? `<p class="description">${description}</p>` : ""}${heroUrl ? `<img class="hero-image" src="${escapeHtml(heroUrl)}" alt="${title}">` : ""}</header>${navMarkup}<main>
+${about ? `<section id="about"><h2>About us</h2><div class="about">${about}</div></section>` : ""}
 ${site.vision ? `<section><h2>Our vision</h2><div class="about">${escapeHtml(site.vision)}</div></section>` : ""}
 ${site.mission ? `<section><h2>Our mission</h2><div class="about">${escapeHtml(site.mission)}</div></section>` : ""}
 ${valuesMarkup ? `<section><h2>What matters to us</h2><ul class="values">${valuesMarkup}</ul></section>` : ""}
-${pages.length ? `<section><h2>Our pages</h2><div class="cards">${pageMarkup}</div></section>` : ""}
-${products.length ? `<section><h2>What we offer</h2><div class="cards">${productMarkup}</div></section>` : ""}
-${galleryMarkup ? `<section><h2>Gallery</h2><div class="gallery">${galleryMarkup}</div></section>` : ""}
-${address || phone || email || hours ? `<section><h2>Find us</h2><div class="details">${address ? `<p><strong>Address:</strong> ${address}</p>` : ""}${phone ? `<p><strong>Phone:</strong> ${phone}</p>` : ""}${email ? `<p><strong>Email:</strong> ${email}</p>` : ""}${hours ? `<p><strong>Opening hours:</strong> ${hours}</p>` : ""}</div></section>` : ""}
+${pages.length ? `<section id="pages"><h2>Our pages</h2><div class="cards">${pageMarkup}</div></section>` : ""}
+${products.length ? `<section id="offerings"><h2>What we offer</h2><div class="cards">${productMarkup}</div></section>` : ""}
+${galleryMarkup ? `<section id="gallery"><h2>Gallery</h2><div class="gallery">${galleryMarkup}</div></section>` : ""}
+${address || phone || email || hours ? `<section id="contact"><h2>Find us</h2><div class="details">${address ? `<p><strong>Address:</strong> ${address}</p>` : ""}${phone ? `<p><strong>Phone:</strong> ${phoneHref ? `<a href="${escapeHtml(phoneHref)}">${phone}</a>` : phone}</p>` : ""}${email ? `<p><strong>Email:</strong> ${emailHref ? `<a href="${escapeHtml(emailHref)}">${email}</a>` : email}</p>` : ""}${hours ? `<p><strong>Opening hours:</strong> ${hours}</p>` : ""}${whatsappHref ? `<p><strong>WhatsApp:</strong> <a href="${escapeHtml(whatsappHref)}" target="_blank" rel="noopener noreferrer">Chat with us</a></p>` : ""}${socialMarkup ? `<p><strong>Follow us:</strong> ${socialMarkup}</p>` : ""}</div></section>` : ""}
 </main><footer>${title} · Draft preview by EdSprout Website Studio</footer></body></html>`;
 }
 
