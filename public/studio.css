@@ -45,3 +45,11 @@
 .login-panel form .text-button{justify-self:start;padding:3px 0}
 .login-panel .auth-extra .text-button{padding:2px 0}
 .login-panel form .text-button:hover,.auth-extra .text-button:hover{text-decoration:underline}
+
+.platform-onboarding{margin:0 0 24px}
+.platform-onboarding .editor-heading{margin-bottom:20px}
+.platform-onboarding .field-hint{margin:16px 0}
+.platform-onboarding #client-onboarding-status{margin:12px 0}
+.platform-onboarding #client-onboarding-status[data-tone="success"]{color:#26734d}
+.platform-onboarding #client-onboarding-status[data-tone="warning"]{color:#946b18}
+.platform-onboarding #client-onboarding-status[data-tone="error"]{color:#a33b32}
