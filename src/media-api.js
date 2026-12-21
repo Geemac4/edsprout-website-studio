@@ -2,6 +2,38 @@ import { json, errorResponse } from "./http.js";
 import { canEdit, getMembership } from "./access.js";
 import { validateMediaMetadata, matchesImageSignature, MAX_MEDIA_BYTES } from "./media-validation.js";
 
+const MAX_UPLOAD_REQUEST_BYTES = MAX_MEDIA_BYTES + 128 * 1024;
+
+async function readBoundedUploadBody(request) {
+  if (!request.body || typeof request.body.getReader !== "function") {
+    throw Object.assign(new Error("Upload body is missing."), { status: 400 });
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_UPLOAD_REQUEST_BYTES) {
+        await reader.cancel();
+        throw Object.assign(new Error("Images must be no larger than 5 MB."), { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 function safeError(status, code, message) {
   return errorResponse(status, code, message);
 }
@@ -46,13 +78,22 @@ export async function uploadMedia(request, env, identity, tenantId, websiteId) {
     return safeError(503, "MEDIA_NOT_CONFIGURED", "Image storage is not connected yet.");
   }
   const declaredLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_MEDIA_BYTES + 64 * 1024) {
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_UPLOAD_REQUEST_BYTES) {
     return safeError(413, "MEDIA_TOO_LARGE", "Images must be no larger than 5 MB.");
   }
 
   let form;
-  try { form = await request.formData(); }
-  catch { return safeError(400, "INVALID_UPLOAD", "Send one image using the image field."); }
+  try {
+    const boundedBody = await readBoundedUploadBody(request);
+    const headers = new Headers(request.headers);
+    headers.delete("content-length");
+    headers.delete("transfer-encoding");
+    const boundedRequest = new Request(request.url, { method: "POST", headers, body: boundedBody });
+    form = await boundedRequest.formData();
+  } catch (error) {
+    if (error?.status === 413) return safeError(413, "MEDIA_TOO_LARGE", "Images must be no larger than 5 MB.");
+    return safeError(400, "INVALID_UPLOAD", "Send one image using the image field.");
+  }
   const file = form.get("image");
   if (!file || typeof file.arrayBuffer !== "function") {
     return safeError(400, "INVALID_UPLOAD", "Choose an image to upload.");
