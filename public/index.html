@@ -81,6 +81,27 @@
           </div>
           <div class="editor-actions"><p id="save-status" role="status">Your current website information will appear here.</p><button class="primary-button" id="save-business-info" type="submit">Save changes</button></div>
         </form>
+        <section class="editor-subsection" aria-labelledby="pages-heading">
+          <div class="subsection-heading"><div><p class="eyebrow">WEBSITE STRUCTURE</p><h3 id="pages-heading">Website pages</h3><p>Add and update the pages visitors can read.</p></div><button class="secondary-button" id="add-page" type="button">+ Add page</button></div>
+          <div id="pages-list" class="repeat-list"><p class="field-hint">Your website pages will appear here.</p></div>
+          <div class="editor-actions"><p id="pages-status" role="status">Pages are saved separately from your business information.</p><button class="primary-button" id="save-pages" type="button">Save pages</button></div>
+        </section>
+        <section class="editor-subsection" aria-labelledby="products-heading">
+          <div class="subsection-heading"><div><p class="eyebrow">WHAT YOU OFFER</p><h3 id="products-heading">Products and services</h3><p>Keep your offerings and prices up to date.</p></div><button class="secondary-button" id="add-product" type="button">+ Add item</button></div>
+          <div id="products-list" class="repeat-list"><p class="field-hint">Your products and services will appear here.</p></div>
+          <div class="editor-actions"><p id="products-status" role="status">Products and services are saved separately.</p><button class="primary-button" id="save-products" type="button">Save items</button></div>
+        </section>
+        <section class="editor-subsection" aria-labelledby="theme-heading">
+          <div class="subsection-heading"><div><p class="eyebrow">BRAND APPEARANCE</p><h3 id="theme-heading">Website colours</h3><p>Choose colours that reflect your brand.</p></div></div>
+          <div class="colour-grid" id="theme-fields">
+            <label>Primary colour<input type="color" name="primary" value="#174d3e"></label>
+            <label>Secondary colour<input type="color" name="secondary" value="#c99a45"></label>
+            <label>Page background<input type="color" name="background" value="#ffffff"></label>
+            <label>Text colour<input type="color" name="text" value="#243b30"></label>
+            <label>Accent colour<input type="color" name="accent" value="#e9eee8"></label>
+          </div>
+          <div class="editor-actions"><p id="theme-status" role="status">Pick a colour to see it immediately, then save.</p><button class="primary-button" id="save-theme" type="button">Save colours</button></div>
+        </section>
       </section>
 
       <section class="quick-grid" aria-label="Workspace tools">
