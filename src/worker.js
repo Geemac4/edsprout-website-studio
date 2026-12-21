@@ -29,7 +29,7 @@ export default {
         return json({ workspaces: rows.results ?? [] });
       }
 
-      const workspaceMatch = url.pathname.match(/^\\/api\\/workspaces\\/([a-zA-Z0-9_-]+)\\/websites$/);
+      const workspaceMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites$/);
       if (workspaceMatch && request.method === "GET") {
         const [, tenantId] = workspaceMatch;
         const membership = await getMembership(env.DB, tenantId, identity.userId);
