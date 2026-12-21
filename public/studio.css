@@ -97,3 +97,13 @@
 .domain-provider-records input{width:100%;min-width:0;border:1px solid #dfe7df;border-radius:7px;padding:9px 10px;font:inherit;font-size:11px;background:#fff;color:#35483b}
 .domain-provider-records p{font-size:10px;line-height:1.5;color:#7b887f;margin:4px 0 0}
 .domain-item{flex-wrap:wrap}
+
+
+.platform-subdomain{margin-top:20px;padding:16px;background:#f7faf6;border:1px solid #dce8dc;border-radius:10px}
+.platform-subdomain[hidden]{display:none}
+.platform-subdomain h4{margin:0;font-size:14px;color:#284b38}
+.platform-subdomain .subsection-heading p:last-child{margin:5px 0 0;font-size:11px;line-height:1.5;color:#748278}
+.subdomain-suffix{display:flex;align-items:center;white-space:nowrap;font-size:12px;color:#536b5b}
+.subdomain-current{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.subdomain-current[hidden]{display:none}
+.subdomain-current a{font-size:12px;font-weight:700;color:#24563d;overflow-wrap:anywhere}
