@@ -1,5 +1,7 @@
 import { betterAuth } from "better-auth";
+import { admin } from "better-auth/plugins";
 import { sendAuthEmail, buildAuthEmail } from "./auth-email.js";
+import { authAdminAccess, platformAdminRole, standardAuthRole } from "./auth-permissions.js";
 
 // Create the auth instance per Worker request because Cloudflare bindings are
 // request-scoped. Auth endpoints stay unavailable until all required settings
@@ -53,6 +55,15 @@ export function createAuth(env, ctx) {
       requireEmailVerification: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
+      customSyntheticUser: ({ coreFields, additionalFields, id }) => ({
+        ...coreFields,
+        role: "user",
+        banned: false,
+        banReason: null,
+        banExpires: null,
+        ...additionalFields,
+        id
+      }),
       sendResetPassword: async ({ user, url }) => {
         await deliverAuthEmail(user, url, "password-reset");
       }
@@ -75,6 +86,15 @@ export function createAuth(env, ctx) {
     verification: {
       modelName: "auth_verifications"
     },
+    plugins: [
+      admin({
+        ac: authAdminAccess,
+        roles: {
+          admin: platformAdminRole,
+          user: standardAuthRole
+        }
+      })
+    ],
     advanced: {
       ipAddress: {
         ipAddressHeaders: ["cf-connecting-ip"]
