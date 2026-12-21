@@ -43,7 +43,8 @@ test("serves a public website only for an active custom hostname and active rele
   const html = await response.text();
   assert.match(html, /Example Business/);
   assert.match(html, /__edsprout\/media\/release-1\/asset-1/);
-  assert.doesNotMatch(html, /PRIVATE PREVIEW/);
+  assert.doesNotMatch(html, /Draft preview/);
+  assert.match(html, /Powered by EdSprout/);
 });
 
 test("does not serve an unregistered hostname", async () => {
