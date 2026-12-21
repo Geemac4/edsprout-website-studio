@@ -92,6 +92,7 @@ async function openWebsite(workspace, website) {
     renderProducts(readDocument("products", []));
     renderTheme(readDocument("theme", {}));
     await loadMediaLibrary();
+    await loadReleaseHistory();
     for (const control of editorForm.elements) {
       if (control !== saveButton) control.disabled = !canEditWebsite;
     }
@@ -1009,6 +1010,58 @@ function setDocumentStatus(id, message) {
 }
 
 
+async function loadReleaseHistory() {
+  const list = document.getElementById("release-list");
+  const status = document.getElementById("release-status");
+  const button = document.getElementById("prepare-release");
+  if (!list || !activeWebsite) return;
+  const workspace = activeWebsite.workspace;
+  const website = activeWebsite.website;
+  if (button) button.disabled = !canEditWebsite;
+  list.replaceChildren();
+  try {
+    const path = "/api/workspaces/" + encodeURIComponent(workspace.id) + "/websites/" + encodeURIComponent(website.id) + "/releases";
+    const response = await fetch(path, { credentials: "same-origin" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Could not load release history.");
+    const releases = data.releases || [];
+    if (!releases.length) {
+      const empty = document.createElement("p"); empty.className = "field-hint"; empty.textContent = "No releases prepared yet."; list.append(empty);
+    }
+    for (const release of releases) {
+      const item = document.createElement("article"); item.className = "release-item";
+      const heading = document.createElement("strong"); heading.textContent = "Release " + release.releaseNumber;
+      const details = document.createElement("span"); details.textContent = "Content version " + release.contentVersion + " · " + release.status;
+      const date = document.createElement("time"); date.textContent = new Date(release.createdAt).toLocaleString();
+      item.append(heading, details, date); list.append(item);
+    }
+    if (status) status.textContent = "Prepared releases are saved versions only. None of these releases is public yet.";
+  } catch (error) {
+    if (status) status.textContent = error.message || "Release history could not be loaded.";
+  }
+}
+
+document.getElementById("prepare-release")?.addEventListener("click", async () => {
+  if (!activeWebsite || !canEditWebsite) return;
+  const button = document.getElementById("prepare-release");
+  const status = document.getElementById("release-status");
+  const workspace = activeWebsite.workspace;
+  const website = activeWebsite.website;
+  button.disabled = true;
+  if (status) status.textContent = "Preparing a fixed version of your saved website…";
+  try {
+    const path = "/api/workspaces/" + encodeURIComponent(workspace.id) + "/websites/" + encodeURIComponent(website.id) + "/releases";
+    const response = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expectedVersion: activeVersion }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "The release could not be prepared.");
+    if (status) status.textContent = "Release " + data.release.releaseNumber + " is prepared. It is saved safely, but it is not public.";
+    await loadReleaseHistory();
+  } catch (error) {
+    if (status) status.textContent = error.message || "The release could not be prepared. Please try again.";
+  } finally {
+    button.disabled = !canEditWebsite;
+  }
+});
 document.getElementById("preview-draft")?.addEventListener("click", () => {
   if (!activeWebsite) return;
   const { workspace, website } = activeWebsite;
