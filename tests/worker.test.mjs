@@ -392,3 +392,39 @@ test("the configured platform hostname can still serve dashboard assets", async 
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "dashboard-shell");
 });
+
+
+test("workspace members can read the EdSprout website-address setup state", async () => {
+  const env = authenticatedMediaEnv();
+  env.PLATFORM_SUBDOMAIN_BASE = "sites.edsprout.test";
+  env.PLATFORM_SUBDOMAIN_READY = "true";
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-a/subdomain"),
+    env
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.available, true);
+  assert.equal(body.baseDomain, "sites.edsprout.test");
+});
+
+test("only owners and admins can change the EdSprout website address", async () => {
+  const env = authenticatedMediaEnv();
+  env.PLATFORM_SUBDOMAIN_BASE = "sites.edsprout.test";
+  env.PLATFORM_SUBDOMAIN_READY = "true";
+  const originalPrepare = env.DB.prepare.bind(env.DB);
+  env.DB.prepare = sql => {
+    const statement = originalPrepare(sql);
+    if (sql.includes("SELECT m.role")) {
+      return { bind: (...values) => ({ first: async () => ({ role: "viewer" }) }) };
+    }
+    return statement;
+  };
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-a/subdomain", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug: "client-a" })
+    }),
+    env
+  );
+  assert.equal(response.status, 403);
+});
