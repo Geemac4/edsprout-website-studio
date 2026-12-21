@@ -222,6 +222,8 @@ export async function provisionCloudflareDomain(db, env, input, fetcher = fetch)
   ];
   const results = await db.batch(statements);
   if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1) {
+    // If removal raced with provider creation, do not leave an orphaned hostname behind.
+    try { await deleteCloudflareHostname(env, provider.providerHostnameId, fetcher); } catch { /* retry/operations review may be needed if provider cleanup is unavailable */ }
     throw Object.assign(new Error("The provider setup result could not be saved. Refresh the domain and retry safely."), { status: 409, code: "DOMAIN_PROVIDER_SAVE_FAILED" });
   }
   return {
