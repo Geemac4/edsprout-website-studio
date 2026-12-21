@@ -17,6 +17,6 @@ The route checks active workspace membership before reading website content. It 
 
 ## Current limitations
 
-This is an initial layout preview, not the final production website renderer. It shows saved business information, about text, mission, vision, core values, visible pages, products/services and contact details. It can also display private uploaded media when the content references an asset ID for the logo, hero image, gallery or a product. Image requests use the same membership-protected media route as the editor. The editor does not yet provide image assignment controls, and advanced page layouts, custom fonts, navigation and interactive contact links are not yet included.
+This is an initial layout preview, not the final production website renderer. It shows saved business information, about text, mission, vision, core values, visible pages, products/services and contact details. It can also display private uploaded media when the content references an asset ID for the logo, hero image, gallery or a product. Image requests use the same membership-protected media route as the editor. The editor provides controls to assign uploaded images as the logo, hero image and gallery images, and a product image selector for each product or service. This initial preview still does not include advanced page layouts, custom fonts, full navigation or interactive contact links.
 
 Public hosting, release activation, custom-domain routing and Cloudflare provisioning remain separate unfinished steps. Do not present a preview URL as a published client website.
