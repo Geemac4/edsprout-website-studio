@@ -18,7 +18,7 @@ test("builds a normalized client address under the configured EdSprout base doma
 });
 
 test("rejects invalid and reserved subdomain labels", () => {
-  for (const slug of ["-bad", "bad-", "two words", "www", "api", "a".repeat(64)]) {
+  for (const slug of ["-bad", "bad-", "two@words", "www", "api", "a".repeat(64)]) {
     assert.throws(() => buildPlatformSubdomainHostname(slug, env.PLATFORM_SUBDOMAIN_BASE));
   }
 });
@@ -68,7 +68,7 @@ test("creates a website subdomain and records an audit event in one batch", asyn
   assert.equal(result.subdomain.hostname, "my-business.sites.edsprout.test");
   assert.equal(statements.length, 2);
   assert.match(statements[0].sql, /INSERT INTO website_subdomains/);
-  assert.match(statements[1].sql, /subdomain.created/);
+  assert.ok(statements[1].args.includes("subdomain.created"));
 });
 
 test("rejects a claimed subdomain without changing another website", async () => {
