@@ -62,7 +62,7 @@ def main():
         else:
             migration_files = sorted((ROOT / migrations_dir).glob("*.sql"))
             for path in migration_files:
-                match = re.match(r"^(\\d{4})_[a-z0-9_]+\\.sql$", path.name)
+                match = re.match(r"^(\d{4})_[a-z0-9_]+\.sql$", path.name)
                 if not match:
                     errors.append(f"Migration filename does not use the ordered four-digit format: {path.name}")
                 else:
