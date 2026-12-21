@@ -396,7 +396,7 @@ test("the configured platform hostname can still serve dashboard assets", async 
 
 test("workspace members can read the EdSprout website-address setup state", async () => {
   const env = authenticatedMediaEnv();
-  env.PLATFORM_SUBDOMAIN_BASE = "sites.edsprout.test";
+  env.PLATFORM_SUBDOMAIN_BASE = "edsprout.test";
   env.PLATFORM_SUBDOMAIN_READY = "true";
   const response = await worker.fetch(
     new Request("https://studio.example/api/workspaces/tenant-a/websites/site-a/subdomain"),
@@ -405,12 +405,12 @@ test("workspace members can read the EdSprout website-address setup state", asyn
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.available, true);
-  assert.equal(body.baseDomain, "sites.edsprout.test");
+  assert.equal(body.baseDomain, "edsprout.test");
 });
 
 test("only owners and admins can change the EdSprout website address", async () => {
   const env = authenticatedMediaEnv();
-  env.PLATFORM_SUBDOMAIN_BASE = "sites.edsprout.test";
+  env.PLATFORM_SUBDOMAIN_BASE = "edsprout.test";
   env.PLATFORM_SUBDOMAIN_READY = "true";
   const originalPrepare = env.DB.prepare.bind(env.DB);
   env.DB.prepare = sql => {
