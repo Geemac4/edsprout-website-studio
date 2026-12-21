@@ -78,9 +78,15 @@ export function renderWebsitePreview(website, rows, scope = {}) {
   const whatsappHref = safeWhatsAppHref(site.whatsapp || site.phone);
   const socialLinks = safeSocialLinks(site.socialLinks);
   const values = Array.isArray(site.coreValues) ? site.coreValues : [];
-  const mediaUrl = assetId => assetId && scope.tenantId && scope.websiteId
-    ? `/api/workspaces/${encodeURIComponent(scope.tenantId)}/websites/${encodeURIComponent(scope.websiteId)}/media/${encodeURIComponent(assetId)}`
-    : "";
+  const mediaUrl = assetId => {
+    if (!assetId) return "";
+    if (scope.publicReleaseId) {
+      return `/__edsprout/media/${encodeURIComponent(scope.publicReleaseId)}/${encodeURIComponent(assetId)}`;
+    }
+    return scope.tenantId && scope.websiteId
+      ? `/api/workspaces/${encodeURIComponent(scope.tenantId)}/websites/${encodeURIComponent(scope.websiteId)}/media/${encodeURIComponent(assetId)}`
+      : "";
+  };
   const logoUrl = mediaUrl(site.logoAssetId);
   const heroUrl = mediaUrl(site.heroAssetId);
   const gallery = Array.isArray(site.galleryAssetIds) ? site.galleryAssetIds.map(mediaUrl).filter(Boolean) : [];
