@@ -13,6 +13,7 @@ const validInput = {
 
 function fixture({ existingAppUser = null, existingAuthUser = null, batchFails = false } = {}) {
   const calls = { created: 0, verification: 0, batches: 0, statements: [] };
+  let authRecord = existingAuthUser;
   const db = {
     prepare(sql) {
       return {
@@ -21,7 +22,7 @@ function fixture({ existingAppUser = null, existingAuthUser = null, batchFails =
             first: async () => {
               if (sql.includes("FROM users WHERE lower(trim(email))")) return existingAppUser;
               if (sql.includes("FROM tenants WHERE slug")) return null;
-              if (sql.includes("FROM auth_users")) return existingAuthUser;
+              if (sql.includes("FROM auth_users")) return authRecord;
               return null;
             }
           };
@@ -42,7 +43,8 @@ function fixture({ existingAppUser = null, existingAuthUser = null, batchFails =
         assert.equal(body.email, validInput.email);
         assert.equal(body.role, "user");
         assert.ok(body.password.length >= 32);
-        return { user: { id: "auth-user-1", email: body.email, name: body.name } };
+        authRecord = { id: "auth-user-1", email: body.email, name: body.name };
+        return { user: authRecord };
       },
       sendVerificationEmail: async ({ body }) => {
         calls.verification += 1;
@@ -82,12 +84,16 @@ test("does not create a second EdSprout identity for an existing client email", 
   assert.equal(f.calls.batches, 0);
 });
 
-test("retry reuses a previously created Better Auth identity after a D1 failure", async () => {
-  const existingAuthUser = { id: "auth-user-1", email: validInput.email, name: validInput.displayName };
-  const f = fixture({ existingAuthUser, batchFails: true });
+test("retry reuses a Better Auth identity created before a D1 failure", async () => {
+  const f = fixture({ batchFails: true });
   const first = await provisionClientWorkspace(f.db, f.auth, validInput, "operator-1", "https://studio.example");
   assert.equal(first.status, 503);
   assert.equal(first.body.error, "CLIENT_RECORDS_PENDING");
-  assert.equal(f.calls.created, 0);
+  assert.equal(f.calls.created, 1);
   assert.equal(f.calls.batches, 1);
+
+  const retry = await provisionClientWorkspace(f.db, f.auth, validInput, "operator-1", "https://studio.example");
+  assert.equal(retry.status, 201);
+  assert.equal(f.calls.created, 1);
+  assert.equal(f.calls.batches, 2);
 });
