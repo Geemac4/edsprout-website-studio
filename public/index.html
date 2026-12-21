@@ -114,6 +114,19 @@
           <p class="release-status" id="release-status" role="status" aria-live="polite">No release prepared yet.</p>
           <div id="release-list" class="release-list"><p class="field-hint">Release history will appear here.</p></div>
         </section>
+        <section class="release-panel domain-panel" aria-labelledby="domain-heading">
+          <div class="subsection-heading">
+            <div><p class="eyebrow">WEBSITE ADDRESS</p><h3 id="domain-heading">Connect your domain</h3><p>Use a domain your business already owns.</p></div>
+          </div>
+          <p class="release-status" id="domain-status" role="status" aria-live="polite">Add a domain to receive its DNS verification instructions.</p>
+          <form id="domain-add-form" class="domain-add-form">
+            <label for="domain-hostname">Domain name</label>
+            <div class="domain-add-row"><input id="domain-hostname" name="hostname" type="text" maxlength="253" placeholder="www.yourbusiness.com" autocomplete="url" required><button class="primary-button" id="add-domain" type="submit">Add domain</button></div>
+            <p class="field-hint">Enter the domain only, without https:// or a page address. You must own or manage its DNS settings.</p>
+          </form>
+          <div id="domain-instructions" class="domain-instructions" hidden></div>
+          <div id="domain-list" class="domain-list"><p class="field-hint">Connected domains will appear here.</p></div>
+        </section>
         <form id="business-info-form">
           <div class="form-grid">
             <label>Business name<input name="businessName" maxlength="120" autocomplete="organization"></label>
