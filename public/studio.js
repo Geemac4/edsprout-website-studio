@@ -422,6 +422,50 @@ if (signOutButton) {
   });
 }
 
+async function initialisePlatformOnboarding() {
+  const panel = document.getElementById("platform-onboarding");
+  if (!panel) return;
+  try {
+    const response = await fetch("/api/platform/workspaces", { credentials: "same-origin" });
+    if (response.ok) panel.hidden = false;
+  } catch {
+    // Non-operators and temporary failures do not see platform controls.
+  }
+}
+
+const onboardingForm = document.getElementById("client-onboarding-form");
+if (onboardingForm) {
+  onboardingForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const status = document.getElementById("client-onboarding-status");
+    const submit = document.getElementById("client-onboarding-submit");
+    const values = Object.fromEntries(new FormData(onboardingForm).entries());
+    submit.disabled = true;
+    status.textContent = "Creating the client's secure account and draft website…";
+    try {
+      const response = await fetch("/api/platform/clients", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || data.message || "The client workspace could not be created.");
+      onboardingForm.reset();
+      status.textContent = data.verificationRequested
+        ? "Client workspace created. The verification email request was accepted. The website is a private draft."
+        : "Client workspace created, but the verification email request did not complete. Check email configuration before inviting the client to sign in.";
+      status.dataset.tone = data.verificationRequested ? "success" : "warning";
+      await initialiseWorkspace();
+    } catch (error) {
+      status.textContent = error.message || "We could not complete onboarding. Please try again.";
+      status.dataset.tone = "error";
+    } finally {
+      submit.disabled = false;
+    }
+  });
+}
+
 async function initialiseWorkspace() {
   try {
     const response = await fetch("/api/me", { credentials: "same-origin" });
@@ -446,6 +490,7 @@ async function initialiseWorkspace() {
     if (signOutButton) signOutButton.hidden = false;
     showNotice("You are securely signed in.", "Your workspace access is active. Only businesses assigned to your account are displayed.", "success");
     renderWebsites(data.workspaces ?? []);
+    await initialisePlatformOnboarding();
   } catch {
     showNotice("We could not connect just now.", "Please check your connection and refresh the page.");
   }
