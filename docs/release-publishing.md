@@ -23,7 +23,7 @@ This keeps each client's content and media scoped to its tenant while allowing E
 - Public media URLs contain a release ID and asset ID. The public media handler serves an image only when the manifest belongs to the current or a previously published (superseded) release for a published website. Keeping superseded release images available prevents cached pages and deferred image loads from breaking immediately after a new release is activated.
 - The original R2 bucket remains private. There is no public bucket URL.
 - If a client removes an image from their editable media library after a release has captured it, EdSprout retains the underlying object so the active site and older rollback releases continue working.
-- Public hostname lookup requires an active, certificate-ready custom-domain record, an active tenant, a published website and an active release. Unknown hostnames do not resolve to another client's site.
+- Public hostname lookup requires either an active, certificate-ready custom-domain record or an active EdSprout-provided subdomain mapping, plus an active tenant, a published website and an active release. Unknown hostnames do not resolve to another client's site.
 - HTML is cached briefly. Release media is immutable and can be cached for a long period.
 
 ## Activation safeguards
