@@ -46,7 +46,7 @@ Use unique test email aliases that can receive verification messages. Use genera
 
 ## 3. Authentication and account security
 
-- [ ] A new invited/provisioned test user receives a verification email.
+- [ ] A newly provisioned synthetic client receives a verification email.
 - [ ] An unverified account cannot use protected workspace APIs.
 - [ ] A verified user can sign in and reach the dashboard.
 - [ ] Invalid credentials are rejected without revealing whether an account exists.
