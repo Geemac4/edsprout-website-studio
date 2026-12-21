@@ -4,9 +4,14 @@
   "type": "module",
   "scripts": {
     "test:node": "node --check src/auth.js && node --check public/studio.js && node --test tests/*.test.mjs",
-    "test:schema": "python tests/schema_checks.py"
+    "test:schema": "python tests/schema_checks.py",
+    "auth:generate-schema": "auth generate --config ./src/auth-schema.config.js --output ./better-auth-schema.sql --yes"
   },
   "dependencies": {
     "better-auth": "1.7.31"
+  },
+  "devDependencies": {
+    "auth": "1.7.31",
+    "better-sqlite3": "13.2.0"
   }
 }
