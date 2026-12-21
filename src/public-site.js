@@ -55,7 +55,7 @@ export async function servePublicReleaseMedia(request, env, releaseId, assetId) 
   }
 
   const row = await env.DB.prepare(
-    "SELECT a.storage_key, a.mime_type FROM website_release_assets a JOIN website_releases r ON r.id = a.release_id AND r.tenant_id = a.tenant_id AND r.website_id = a.website_id JOIN websites w ON w.id = r.website_id AND w.tenant_id = r.tenant_id JOIN tenants t ON t.id = w.tenant_id WHERE a.release_id = ? AND a.asset_id = ? AND r.status = 'active' AND w.current_release_id = r.id AND w.status = 'published' AND t.status = 'active' LIMIT 1"
+    "SELECT a.storage_key, a.mime_type FROM website_release_assets a JOIN website_releases r ON r.id = a.release_id AND r.tenant_id = a.tenant_id AND r.website_id = a.website_id JOIN websites w ON w.id = r.website_id AND w.tenant_id = r.tenant_id JOIN tenants t ON t.id = w.tenant_id WHERE a.release_id = ? AND a.asset_id = ? AND r.status IN ('active','superseded') AND w.current_release_id IS NOT NULL AND w.status = 'published' AND t.status = 'active' LIMIT 1"
   ).bind(releaseId, assetId).first();
   if (!row) return errorResponse(404, "MEDIA_NOT_FOUND", "Image not found.");
 
