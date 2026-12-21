@@ -102,6 +102,21 @@
           </div>
           <div class="editor-actions"><p id="theme-status" role="status">Pick a colour to see it immediately, then save.</p><button class="primary-button" id="save-theme" type="button">Save colours</button></div>
         </section>
+        <section class="editor-subsection media-library" aria-labelledby="media-heading">
+          <div class="subsection-heading">
+            <div><p class="eyebrow">IMAGE MANAGEMENT</p><h3 id="media-heading">Media library</h3><p>Keep your website logo and photos together. Images are private to this website.</p></div>
+          </div>
+          <div class="media-upload-panel">
+            <label class="media-file-label" for="media-file">Choose an image</label>
+            <input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+            <p class="field-hint">JPEG, PNG, WebP or AVIF. Maximum file size: 5 MB.</p>
+            <button class="primary-button" id="upload-media" type="button">Upload image</button>
+          </div>
+          <p class="media-status" id="media-status" role="status" aria-live="polite">Your website images will appear here.</p>
+          <div class="media-grid" id="media-list" aria-live="polite">
+            <p class="field-hint">Open a website to view its media library.</p>
+          </div>
+        </section>
       </section>
 
       <section class="quick-grid" aria-label="Workspace tools">
