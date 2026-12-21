@@ -1,5 +1,11 @@
 import sqlite3
+import tomllib
 from pathlib import Path
+
+
+# The Worker must validate hostnames before Cloudflare serves any matching static asset.
+wrangler = tomllib.loads(Path("wrangler.toml").read_text())
+assert wrangler["assets"].get("run_worker_first") is True, "Static assets must run through Worker hostname/security checks first"
 
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys = ON")
