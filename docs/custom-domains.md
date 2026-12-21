@@ -53,7 +53,7 @@ The hostname dispatch path is now implemented in the shared Worker: an incoming 
 
 The dashboard now allows workspace owners and admins to reserve a custom hostname, receive a one-time DNS TXT challenge, and check ownership through a DNS-over-HTTPS lookup. Challenges expire after seven days; only their SHA-256 hashes are stored. A pending challenge can be cancelled and the hostname released. A successfully verified hostname moves to `pending_provider`, not `active`.
 
-Still not enabled: Cloudflare API provisioning, certificate polling, provider cleanup, and an EdSprout-provided subdomain flow. A verified domain cannot serve a website until Cloudflare for SaaS and D1/R2 resources are configured and provider activation/certificate status are confirmed. Do not connect Cloudflare yet.
+The Cloudflare provisioning and certificate-status refresh routes are implemented and tested, but deliberately dormant because the live Cloudflare zone, token, D1 and R2 resources are not configured. The dashboard exposes provider setup only when its required settings validate. Still outstanding: actual account setup and deployment, provider-hostname cleanup, an EdSprout-provided subdomain flow, and deployed end-to-end tests. A verified domain cannot serve a website until Cloudflare reports hostname and certificate status as active and the customer CNAME points to the SaaS target. Do not connect Cloudflare until the staging deployment checklist is ready.
 
 
 ## Domain dashboard API
@@ -61,6 +61,8 @@ Still not enabled: Cloudflare API provisioning, certificate polling, provider cl
 - `GET /api/workspaces/{tenantId}/websites/{websiteId}/domains`: list domains for workspace members without exposing verification secrets.
 - `POST /api/workspaces/{tenantId}/websites/{websiteId}/domains`: owner/admin only; reserve a hostname and return its one-time TXT instructions.
 - `POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/verify`: owner/admin only; resolve the TXT record and advance a matching, unexpired challenge to `pending_provider`.
+- `POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/provision`: owner/admin only; create or safely reuse the Cloudflare custom hostname and persist its public DNS instructions.
+- `POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/refresh`: owner/admin only; refresh hostname and certificate state and activate only after the provider states and customer CNAME are ready.
 - `DELETE /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}`: owner/admin only; cancel and delete only a pending DNS challenge. Provider-connected domains require provider cleanup before removal.
 
 A website can have up to five non-removed domain records. The hostname remains globally unique while reserved. The raw verification token is returned only when the challenge is created and is never stored in D1 or returned by the listing API.
