@@ -57,6 +57,32 @@
         <p>Once your account is activated, you can manage each website from this space. Only websites assigned to your account will be shown.</p>
       </div>
 
+      <section class="editor-panel" id="website-editor" hidden aria-labelledby="editor-title">
+        <div class="editor-heading">
+          <div><p class="eyebrow">WEBSITE CONTENT</p><h2 id="editor-title">Business information</h2><p id="editor-subtitle">Update the details visitors see on your website.</p></div>
+          <button class="secondary-button" id="close-editor" type="button">Back to websites</button>
+        </div>
+        <div class="editor-note">Changes are saved to your website draft. Publishing will be added as a separate step.</div>
+        <form id="business-info-form">
+          <div class="form-grid">
+            <label>Business name<input name="businessName" maxlength="120" autocomplete="organization"></label>
+            <label>Business type / descriptor<input name="descriptor" maxlength="100" placeholder="e.g. Bakehouse & Patisserie"></label>
+            <label class="full-field">Tagline<input name="tagline" maxlength="180"></label>
+            <label class="full-field">Short business description<textarea name="description" rows="3" maxlength="2000"></textarea></label>
+            <label>Phone number<input name="phone" maxlength="40" inputmode="tel"></label>
+            <label>WhatsApp number or link<input name="whatsapp" maxlength="40"></label>
+            <label>Email address<input name="email" maxlength="254" inputmode="email"></label>
+            <label>Business address<input name="address" maxlength="500"></label>
+            <label class="full-field">Opening hours<textarea name="openingHours" rows="2" maxlength="1000"></textarea></label>
+            <label class="full-field">About the business<textarea name="about" rows="4" maxlength="4000"></textarea></label>
+            <label class="full-field">Vision<textarea name="vision" rows="3" maxlength="2000"></textarea></label>
+            <label class="full-field">Mission<textarea name="mission" rows="3" maxlength="2000"></textarea></label>
+            <label class="full-field">Core values <span class="field-hint">Separate each value with a comma.</span><input name="coreValues" maxlength="1500" placeholder="e.g. Quality, Trust, Excellence"></label>
+          </div>
+          <div class="editor-actions"><p id="save-status" role="status">Your current website information will appear here.</p><button class="primary-button" id="save-business-info" type="submit">Save changes</button></div>
+        </form>
+      </section>
+
       <section class="quick-grid" aria-label="Workspace tools">
         <article class="tool-card" id="content"><span class="tool-icon green">✎</span><div><h3>Content editor</h3><p>Update your business details, pages and services.</p></div><span class="coming">COMING SOON</span></article>
         <article class="tool-card" id="media"><span class="tool-icon gold">▧</span><div><h3>Media library</h3><p>Organise your logo, photos and website images.</p></div><span class="coming">COMING SOON</span></article>
