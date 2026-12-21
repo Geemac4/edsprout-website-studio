@@ -39,3 +39,9 @@
 @media(max-width:700px){.login-panel{grid-template-columns:1fr;padding:18px}.login-panel h2{font-size:19px}}
 
 .product-image-select{display:grid;gap:7px;font-size:10px;font-weight:700;color:#53645a}.product-image-select select{width:100%;min-height:39px;border:1px solid #dfe7df;border-radius:8px;padding:9px 10px;background:#fff;color:#33483b;font:inherit;font-size:12px}.product-image-select select:disabled{background:#f6f8f5;color:#77847b}
+
+.auth-extra{display:flex;justify-content:flex-end;margin-top:-8px}
+.login-panel form[hidden],.login-panel [hidden]{display:none!important}
+.login-panel form .text-button{justify-self:start;padding:3px 0}
+.login-panel .auth-extra .text-button{padding:2px 0}
+.login-panel form .text-button:hover,.auth-extra .text-button:hover{text-decoration:underline}
