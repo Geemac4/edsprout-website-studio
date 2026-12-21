@@ -76,8 +76,6 @@ export async function prepareWebsiteRelease(db, input) {
   const assetCountGuard = assetIds.length
     ? `AND (SELECT COUNT(*) FROM media_assets WHERE tenant_id = ? AND website_id = ? AND deleted_at IS NULL AND id IN (${assetIds.map(() => "?").join(",")})) = ?`
     : "";
-  const releaseBind = [releaseId, tenantId, websiteId, expectedVersion, snapshot, userId, now, tenantId, websiteId, expectedVersion,
-    ...(assetIds.length ? [tenantId, websiteId, ...assetIds, assetIds.length] : [])];
   const results = await db.batch([
     db.prepare(
       `INSERT INTO website_releases (id, tenant_id, website_id, release_number, content_version, snapshot_json, status, created_by, created_at) SELECT ?, ?, ?, COALESCE((SELECT MAX(release_number) FROM website_releases WHERE tenant_id = ? AND website_id = ?), 0) + 1, ?, ?, 'prepared', ?, ? WHERE EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND content_version = ?) ${assetCountGuard}`
