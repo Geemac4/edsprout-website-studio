@@ -148,3 +148,10 @@ The dashboard sign-in panel now includes a password-recovery flow using Better A
 - The request confirmation uses the same wording regardless of whether an account exists, preserving Better Auth's email-enumeration protection.
 
 This is a frontend integration only. It will not send messages until the D1 database, Worker secrets, Resend sender and production base URL are configured. The reset callback is currently rooted at the dashboard URL; it must be included in the production origin and end-to-end tested before real onboarding.
+
+
+### Authentication rate limiting
+
+Better Auth's built-in limiter is enabled and uses the D1-backed `rateLimit` table rather than per-isolate memory. The global policy allows at most 120 requests per IP in 60 seconds. Sensitive email/password operations have tighter limits: five sign-in attempts per minute, three password-reset requests per 15 minutes, five password-reset submissions per 15 minutes, and three verification-email requests per 15 minutes. Better Auth reads the client address only from Cloudflare's `cf-connecting-ip` header.
+
+Migration `0015_auth_rate_limits.sql` creates the persistent table using the schema documented for the pinned Better Auth 1.7.31 release. CI checks its required columns and unique key. These controls protect Better Auth HTTP endpoints. They do not replace Cloudflare edge rate-limiting rules for the wider `/api/*` surface, which must be configured and tested during staging. No rate limit is live until the Worker and D1 database are deployed.
