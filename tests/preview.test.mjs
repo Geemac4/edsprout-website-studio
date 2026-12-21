@@ -68,6 +68,11 @@ test("renders section navigation and safe contact actions", () => {
   assert.match(html, /href="mailto:hello@example.com"/);
   assert.ok(html.includes("https://wa.me/2348036601204"));
   assert.ok(html.includes("https://instagram.com/example"));
+  assert.match(html, /class="social-links"/);
+  assert.match(html, /aria-label="Instagram"/);
+  assert.match(html, /aria-label="Facebook"/);
+  assert.match(html, /class="social-icon"/);
+  assert.match(html, /<svg class="social-icon"/);
   assert.match(html, /rel="noopener noreferrer"/);
 });
 
@@ -77,7 +82,7 @@ test("rejects unsafe social URL schemes and malformed contact links", () => {
       phone: "call me <script>", email: "not-an-email", whatsapp: "no number",
       socialLinks: {
         instagram: "javascript:alert(1)", facebook: "data:text/html,hello",
-        youtube: "https://youtube.com/@example"
+        youtube: "https://youtube.com/@example", x: "https://x.com.evil.example/profile"
       }
     }) }
   ]);
@@ -86,4 +91,5 @@ test("rejects unsafe social URL schemes and malformed contact links", () => {
   assert.doesNotMatch(html, /wa.me/);
   assert.doesNotMatch(html, /javascript:|data:text\/html/);
   assert.ok(html.includes("https://youtube.com/@example"));
+  assert.doesNotMatch(html, /x.com.evil.example/);
 });
