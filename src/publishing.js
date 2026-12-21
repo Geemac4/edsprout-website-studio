@@ -165,13 +165,13 @@ export async function activateWebsiteRelease(db, media, input) {
   const now = new Date().toISOString();
   const results = await db.batch([
     db.prepare(
-      "UPDATE websites SET current_release_id = ?, status = 'published', updated_at = ? WHERE tenant_id = ? AND id = ? AND EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'prepared')"
+      "UPDATE websites SET current_release_id = ?, status = 'published', updated_at = ? WHERE tenant_id = ? AND id = ? AND EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status IN ('prepared','superseded'))"
     ).bind(releaseId, now, tenantId, websiteId, releaseId, tenantId, websiteId),
     db.prepare(
       "UPDATE website_releases SET status = 'superseded' WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND id <> ? AND EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND current_release_id = ?)"
     ).bind(tenantId, websiteId, releaseId, tenantId, websiteId, releaseId),
     db.prepare(
-      "UPDATE website_releases SET status = 'active', activated_at = ? WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'prepared' AND EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND current_release_id = ?)"
+      "UPDATE website_releases SET status = 'active', activated_at = ? WHERE id = ? AND tenant_id = ? AND website_id = ? AND status IN ('prepared','superseded') AND EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND current_release_id = ?)"
     ).bind(now, releaseId, tenantId, websiteId, tenantId, websiteId, releaseId),
     db.prepare(
       "INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, ?, 'website_release', ?, ? WHERE EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'active')"
