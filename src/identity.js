@@ -20,11 +20,17 @@ export async function requireIdentity(request, env) {
     throw error;
   }
   const data = await response.json();
-  if (typeof data?.userId !== "string" || !data.userId) {
+  if (typeof data?.userId !== "string" || !data.userId || typeof data.email !== "string" || !data.email) {
     const error = new Error("Identity provider returned an invalid identity.");
     error.status = 401;
     error.code = "INVALID_IDENTITY";
     throw error;
   }
-  return { userId: data.userId, email: typeof data.email === "string" ? data.email : null };
+  if (data.emailVerified !== true) {
+    const error = new Error("A verified email address is required.");
+    error.status = 403;
+    error.code = "EMAIL_NOT_VERIFIED";
+    throw error;
+  }
+  return { userId: data.userId, email: data.email, emailVerified: true };
 }
