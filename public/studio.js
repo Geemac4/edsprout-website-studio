@@ -15,6 +15,7 @@ let activeVersion = 0;
 let canEditWebsite = false;
 let canPublishWebsite = false;
 let canManageDomains = false;
+let providerSetupAvailable = false;
 let mediaAssets = [];
 
 const siteFields = [
@@ -106,6 +107,17 @@ function showDomainInstructions(record) {
   panel.append(heading, intro, nameLabel, name, valueLabel, value, copy);
 }
 
+function appendProviderRecord(container, labelText, record) {
+  if (!record?.name || !record?.value) return;
+  const label = document.createElement("label");
+  label.textContent = labelText + " · " + (record.type || "TXT");
+  const name = document.createElement("input");
+  name.readOnly = true; name.value = record.name;
+  const value = document.createElement("input");
+  value.readOnly = true; value.value = record.value;
+  container.append(label, name, value);
+}
+
 async function loadWebsiteDomains() {
   const list = document.getElementById("domain-list");
   const form = document.getElementById("domain-add-form");
@@ -116,7 +128,8 @@ async function loadWebsiteDomains() {
   try {
     const response = await fetch(domainPath(), { credentials: "same-origin" });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Domains could not be loaded.");
+    if (!response.ok) throw new Error(data.error?.message || "Domains could not be loaded.");
+    providerSetupAvailable = Boolean(data.providerSetupAvailable);
     const domains = data.domains || [];
     if (!domains.length) {
       const empty = document.createElement("p");
@@ -134,12 +147,15 @@ async function loadWebsiteDomains() {
       state.textContent = domain.status === "pending_verification"
         ? "Awaiting DNS verification"
         : domain.status === "pending_provider"
-          ? "Ownership verified · hosting setup pending"
+          ? domain.providerProvisioned
+            ? "Hosting provider setup started · " + (domain.providerHostnameStatus || "checking")
+            : "Ownership verified · hosting setup pending"
           : domain.status === "active"
             ? "Connected"
             : domain.status;
       details.append(hostname, state);
       item.append(details);
+
       if (canManageDomains && domain.status === "pending_verification") {
         const actions = document.createElement("div");
         actions.className = "domain-actions";
@@ -151,8 +167,8 @@ async function loadWebsiteDomains() {
           try {
             const result = await fetch(domainPath() + "/" + encodeURIComponent(domain.id) + "/verify", { method: "POST", credentials: "same-origin" });
             const payload = await result.json();
-            if (!result.ok) throw new Error(payload.error?.message || payload.message || "DNS verification is not complete yet.");
-            if (status) status.textContent = "Domain ownership verified. The hosting provider connection is the next stage. This domain is not live yet.";
+            if (!result.ok) throw new Error(payload.error?.message || "DNS verification is not complete yet.");
+            if (status) status.textContent = "Domain ownership verified. Hosting provider setup is the next stage. This domain is not live yet.";
             await loadWebsiteDomains();
           } catch (error) {
             if (status) status.textContent = error.message || "DNS verification could not be completed.";
@@ -177,9 +193,49 @@ async function loadWebsiteDomains() {
         actions.append(verify, remove);
         item.append(actions);
       }
+
+      if (canManageDomains && domain.status === "pending_provider" && providerSetupAvailable) {
+        const action = document.createElement("button");
+        action.type = "button"; action.className = "secondary-button";
+        action.textContent = domain.providerProvisioned ? "Refresh hosting status" : "Start hosting setup";
+        action.addEventListener("click", async () => {
+          action.disabled = true;
+          if (status) status.textContent = domain.providerProvisioned ? "Checking Cloudflare certificate and DNS status…" : "Registering the hostname with EdSprout hosting…";
+          try {
+            const actionName = domain.providerProvisioned ? "refresh" : "provision";
+            const result = await fetch(domainPath() + "/" + encodeURIComponent(domain.id) + "/" + actionName, { method: "POST", credentials: "same-origin" });
+            const payload = await result.json();
+            if (!result.ok) throw new Error(payload.error?.message || "Hosting setup could not be completed.");
+            if (status) status.textContent = payload.domain.message || "Cloudflare has received the hostname. Follow the DNS instructions below. The website is not live until all checks are complete.";
+            await loadWebsiteDomains();
+          } catch (error) {
+            if (status) status.textContent = error.message || "Hosting setup could not be completed.";
+            action.disabled = false;
+          }
+        });
+        item.append(action);
+      }
+
+      if (canManageDomains && domain.providerProvisioned) {
+        const records = document.createElement("div");
+        records.className = "domain-provider-records";
+        const recordHeading = document.createElement("strong");
+        recordHeading.textContent = "Complete the hosting DNS records";
+        records.append(recordHeading);
+        for (const record of domain.providerValidationRecords || []) {
+          appendProviderRecord(records, "Certificate validation", record);
+        }
+        appendProviderRecord(records, "Cloudflare hostname ownership", domain.providerOwnershipVerification);
+        if (domain.cnameTarget) {
+          appendProviderRecord(records, "Point your domain to EdSprout", { type: "CNAME", name: domain.hostname, value: domain.cnameTarget });
+          const caveat = document.createElement("p");
+          caveat.textContent = "For a root domain without www, your DNS provider must support ALIAS/ANAME or CNAME flattening. Otherwise connect www and redirect the root domain to it.";
+          records.append(caveat);
+        }
+        item.append(records);
+      }
       list.append(item);
     }
-    if (status && !status.textContent) status.textContent = "Add a domain to receive its DNS verification instructions.";
   } catch (error) {
     if (status) status.textContent = error.message || "Domains could not be loaded.";
   }
