@@ -90,3 +90,8 @@ Production setup requires all of the following:
 - Explicit approval before the first real business is onboarded.
 
 The Cloudflare provider adapter remains dormant until its three configuration values validate. A verified customer TXT record alone does not make a website public.
+
+
+## 6.1 Configure edge rate limits
+
+The Better Auth application limiter uses persistent D1 counters for sign-in, password recovery and verification-email endpoints. Before staging is opened to testers, also configure Cloudflare edge rate-limiting rules for the platform Worker. Apply conservative limits to authentication and other expensive `/api/*` requests, with particular attention to media uploads, domain verification/provisioning and publishing actions. Tune thresholds using staging traffic and ensure the rules do not block normal client editing. Test that excess requests receive a rate-limit response and that ordinary use remains functional. Do not treat application-level authentication limits as protection for every Worker route.
