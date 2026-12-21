@@ -1047,7 +1047,9 @@ async function loadReleaseHistory() {
             const result = await fetch(activatePath, { method: "POST", credentials: "same-origin" });
             const payload = await result.json();
             if (!result.ok) throw new Error(payload.message || "The release could not be activated.");
-            if (status) status.textContent = "Release " + release.releaseNumber + " is now the active website version. A verified website address is still needed before visitors can reach it.";
+            if (status) status.textContent = payload.public
+              ? "Release " + release.releaseNumber + " is active on " + payload.hostname + "."
+              : "Release " + release.releaseNumber + " is now the active version. Connect a verified website address before visitors can reach it.";
             await loadReleaseHistory();
           } catch (error) {
             if (status) status.textContent = error.message || "The release could not be activated.";
