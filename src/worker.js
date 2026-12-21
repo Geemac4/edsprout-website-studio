@@ -19,7 +19,7 @@ export default {
         return env.ASSETS.fetch(request);
       }
 
-      const identity = await requireIdentity(request, env);
+      const identity = await requireIdentity(request, env, env.AUTH);
       if (url.pathname === "/api/me" && request.method === "GET") {
         return json({ user: { id: identity.userId, email: identity.email } });
       }
