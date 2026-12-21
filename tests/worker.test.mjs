@@ -26,6 +26,15 @@ test("protected API fails closed while identity is unconfigured", async () => {
   assert.equal(body.error.code, "AUTH_NOT_CONFIGURED");
 });
 
+test("Better Auth routes fail closed until D1 and server secrets are configured", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/auth/sign-in/email", { method: "POST" }),
+    {}
+  );
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, "AUTH_NOT_CONFIGURED");
+});
+
 
 function authenticatedMediaEnv() {
   return {
