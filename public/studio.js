@@ -784,3 +784,11 @@ function setDocumentStatus(id, message) {
   const status = document.getElementById(id);
   if (status) status.textContent = message;
 }
+
+
+document.getElementById("preview-draft")?.addEventListener("click", () => {
+  if (!activeWebsite) return;
+  const { workspace, website } = activeWebsite;
+  const url = `/api/workspaces/${encodeURIComponent(workspace.id)}/websites/${encodeURIComponent(website.id)}/preview`;
+  window.open(url, "_blank", "noopener,noreferrer");
+});
