@@ -1,4 +1,5 @@
 const API_BASE = "https://api.cloudflare.com/client/v4";
+import { normalizeHostname } from "./domain-validation.js";
 
 function config(env) {
   const token = env?.CLOUDFLARE_API_TOKEN;
@@ -9,7 +10,10 @@ function config(env) {
       typeof target !== "string" || !target.trim()) {
     throw Object.assign(new Error("Cloudflare domain hosting is not configured yet."), { status: 503, code: "CLOUDFLARE_NOT_CONFIGURED" });
   }
-  return { token, zoneId, target: target.trim().toLowerCase().replace(/[.]$/, "") };
+  let normalizedTarget;
+  try { normalizedTarget = normalizeHostname(target); }
+  catch { throw Object.assign(new Error("The Cloudflare SaaS CNAME target is not a valid hostname."), { status: 503, code: "CLOUDFLARE_NOT_CONFIGURED" }); }
+  return { token, zoneId, target: normalizedTarget };
 }
 
 async function apiRequest(env, path, options = {}, fetcher = fetch) {
