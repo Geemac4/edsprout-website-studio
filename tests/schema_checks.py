@@ -76,9 +76,9 @@ for mime, size in [("image/svg+xml", 100), ("image/png", 5242881)]:
 
 # Better Auth's generated core schema is installed under EdSprout-specific names.
 auth_user_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_users)")}
-assert {"id", "name", "email", "emailVerified", "image", "createdAt", "updatedAt"} <= auth_user_cols
+assert {"id", "name", "email", "emailVerified", "image", "createdAt", "updatedAt", "role", "banned", "banReason", "banExpires"} <= auth_user_cols
 auth_session_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_sessions)")}
-assert {"id", "userId", "token", "expiresAt", "ipAddress", "userAgent"} <= auth_session_cols
+assert {"id", "userId", "token", "expiresAt", "ipAddress", "userAgent", "impersonatedBy"} <= auth_session_cols
 auth_account_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_accounts)")}
 assert {"id", "userId", "accountId", "providerId", "password"} <= auth_account_cols
 auth_verification_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_verifications)")}
