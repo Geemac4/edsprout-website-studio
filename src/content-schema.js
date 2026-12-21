@@ -9,10 +9,16 @@ function validateSite(value) {
   const fields = {
     businessName: 120, descriptor: 100, tagline: 180, description: 2000,
     phone: 40, whatsapp: 40, email: 254, address: 500, openingHours: 1000,
-    about: 4000, vision: 2000, mission: 2000
+    about: 4000, vision: 2000, mission: 2000,
+    logoAssetId: 80, heroAssetId: 80
   };
   for (const [key, max] of Object.entries(fields)) {
     if (!text(value[key], max, true)) return `Business information field "${key}" is invalid.`;
+  }
+  if (value.galleryAssetIds !== undefined &&
+      (!Array.isArray(value.galleryAssetIds) || value.galleryAssetIds.length > 30 ||
+       value.galleryAssetIds.some(id => !text(id, 80)))) {
+    return "Gallery images must be a list of up to 30 media asset IDs.";
   }
   if (value.coreValues !== undefined &&
       (!Array.isArray(value.coreValues) || value.coreValues.length > 12 ||
@@ -51,6 +57,7 @@ function validateProducts(value) {
         !text(product.description, 2000, true) ||
         (product.price !== undefined && (!Number.isFinite(product.price) || product.price < 0)) ||
         (product.image !== undefined && !text(product.image, 1000)) ||
+        (product.imageAssetId !== undefined && !text(product.imageAssetId, 80)) ||
         (product.visible !== undefined && typeof product.visible !== "boolean")) {
       return "Each product needs an ID and name, with valid optional description, price and image.";
     }
