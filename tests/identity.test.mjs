@@ -55,7 +55,7 @@ test("missing EdSprout account directory fails closed", async () => {
 test("session validation errors become a safe authentication failure", async () => {
   await assert.rejects(
     () => requireIdentity(request(), makeEnv(), makeAuth(null, true)),
-    error => error.status === 401 && error.code === "INVALID_SESSION" &&
+    error => error.status === 503 && error.code === "AUTH_SESSION_UNAVAILABLE" &&
       !error.message.includes("provider detail")
   );
 });
@@ -77,6 +77,17 @@ test("requires verified email from the server-validated session", async () => {
       id: "auth-subject-1", email: "person@example.test", emailVerified: false
     })),
     error => error.status === 403 && error.code === "EMAIL_NOT_VERIFIED"
+  );
+});
+
+test("account-directory failures are reported as service unavailable", async () => {
+  const env = { DB: { prepare() { throw new Error("database details must not escape"); } } };
+  await assert.rejects(
+    () => requireIdentity(request(), env, makeAuth({
+      id: "auth-subject-1", email: "person@example.test", emailVerified: true
+    })),
+    error => error.status === 503 && error.code === "IDENTITY_STORE_UNAVAILABLE" &&
+      !error.message.includes("database details")
   );
 });
 
