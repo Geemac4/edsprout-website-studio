@@ -1,20 +1,23 @@
-# Tenant security model
+# Tenant and platform security model
 
 ## Trust boundaries
-
 The browser is untrusted. A tenant ID in a URL is only a requested scope, never proof of access. Every protected request must first establish identity through the configured identity integration, then check an active membership for the requested tenant. Website and content reads and writes include both tenant ID and resource ID in database predicates.
 
 ## Roles
-
-- owner: full workspace control.
+- owner: full control of one client workspace.
 - admin: manage workspace content and members (member-management API not yet implemented).
 - editor: edit website content.
 - viewer: read website content.
+- platform operator: separate EdSprout-controlled global privilege stored in `platform_operators`. It is never inferred from a client workspace role.
+
+## Platform administration
+Platform administration endpoints require both a verified identity and an active platform-operator record. Non-operators receive a non-disclosing 404. Workspace creation validates an existing active owner account and creates the tenant, owner membership, first draft website and audit event in one D1 batch.
+
+There is deliberately no public bootstrap endpoint. After authentication is deployed and the first EdSprout staff account has been created and email-verified, an authorized operator must grant the initial platform-operator record through a controlled D1 administrative operation. The exact account and SQL operation must be confirmed at provisioning time. Never expose a bootstrap token or SQL credential in the browser or repository.
 
 ## Isolation requirements
-
 1. Never query client-owned records by resource ID alone.
-2. Resolve membership for the authenticated user and requested tenant on every request.
+2. Resolve membership for the authenticated user and requested tenant on every client-workspace request.
 3. Return a non-disclosing not-found response when a tenant membership is absent.
 4. Use composite tenant/resource foreign keys for content relationships.
 5. Never accept user identity or role from request body or custom client headers.
@@ -22,9 +25,7 @@ The browser is untrusted. A tenant ID in a URL is only a requested scope, never 
 7. Keep platform-operator privileges separate from client workspace roles.
 
 ## Concurrency and audit
-
-Content writes require an expected version. A version mismatch returns HTTP 409 and does not intentionally overwrite the newer state. Successful writes append an audit event in the same D1 batch as content changes.
+Content writes require an expected version. A version mismatch returns HTTP 409 and does not intentionally overwrite the newer state. Successful writes append an audit event in the same D1 batch as content changes. Workspace creation records an audit event in the same batch as its initial records.
 
 ## Current limitations
-
-Authentication is deliberately unavailable until a trusted identity-provider adapter is configured. The Worker returns 503 for protected routes in that state. This scaffold is not production-ready; integration tests, transaction semantics, rate limits, CSRF strategy, provider selection and deployment hardening remain required.
+Authentication is deliberately unavailable until a trusted identity-provider adapter is configured. The Worker returns 503 for protected routes in that state. This scaffold is not production-ready; integration tests, transaction semantics, rate limits, CSRF strategy, provider configuration and deployment hardening remain required.
