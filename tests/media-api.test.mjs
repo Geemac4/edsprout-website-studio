@@ -7,7 +7,7 @@ const websiteId = "site-a";
 const identity = { userId: "user-a" };
 const png = Uint8Array.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00]);
 
-function fixture({ role = "owner", mediaConfigured = true } = {}) {
+function fixture({ role = "owner", mediaConfigured = true, releaseReferenced = false } = {}) {
   const objects = new Map();
   const queries = [];
   const db = {
@@ -21,6 +21,7 @@ function fixture({ role = "owner", mediaConfigured = true } = {}) {
               if (sql.includes("SELECT id FROM websites")) return { id: websiteId };
               if (sql.includes("SELECT id, storage_key, deleted_at")) return { id: "asset-a", storage_key: "tenant/tenant-a/website/site-a/asset-a", deleted_at: null };
               if (sql.includes("SELECT id, storage_key, mime_type")) return { id: "asset-a", storage_key: "tenant/tenant-a/website/site-a/asset-a", mime_type: "image/png", original_name: "photo.png" };
+              if (sql.includes("SELECT 1 AS retained")) return releaseReferenced ? { retained: 1 } : null;
               return null;
             },
             all: async () => ({ results: [{ id: "asset-a", website_id: websiteId, original_name: "photo.png", mime_type: "image/png", byte_size: 9, created_at: "2026-12-21T00:00:00.000Z" }] })
@@ -115,4 +116,16 @@ test("delete soft-deletes metadata, audits the action and removes the object", a
   assert.equal(f.objects.has(key), false);
   assert.ok(f.queries.some(q => q.sql.includes("UPDATE media_assets SET deleted_at")));
   assert.ok(f.queries.some(q => q.sql.includes("media.deleted")));
+});
+
+
+test("removing a library image retains its object when a saved release references it", async () => {
+  const f = fixture({ releaseReferenced: true });
+  const key = "tenant/tenant-a/website/site-a/asset-a";
+  f.objects.set(key, { bytes: png });
+  const response = await deleteMedia(new Request("https://studio.example"), f.env, identity, tenantId, websiteId, "asset-a");
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.retainedForPublishedReleases, true);
+  assert.equal(f.objects.has(key), true);
 });
