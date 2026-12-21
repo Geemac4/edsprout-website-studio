@@ -7,7 +7,7 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
@@ -94,6 +94,31 @@ db.execute("INSERT INTO auth_verifications (id,identifier,value,expiresAt,create
 try:
     db.execute("INSERT INTO auth_sessions (id,expiresAt,token,createdAt,updatedAt,userId) VALUES ('orphan-session','2027-01-01','token-orphan','2026-12-21','2026-12-21','missing-auth-user')")
     raise AssertionError("Orphan Better Auth session was accepted")
+except sqlite3.IntegrityError:
+    pass
+
+
+domain_cols = {row[1] for row in db.execute("PRAGMA table_info(custom_domains)")}
+assert {"tenant_id", "website_id", "hostname", "status", "verification_token_hash", "provider_hostname_id", "certificate_status", "is_primary", "created_by"} <= domain_cols
+
+db.execute("INSERT INTO custom_domains (id,tenant_id,website_id,hostname,verification_token_hash,created_by) VALUES ('domain-a','tenant-a','site-a','www.client-a.example','hash-a','user-a')")
+try:
+    db.execute("INSERT INTO custom_domains (id,tenant_id,website_id,hostname,verification_token_hash,created_by) VALUES ('domain-b','tenant-b','site-b','WWW.CLIENT-A.EXAMPLE','hash-b','user-a')")
+    raise AssertionError("A hostname was allowed to be claimed by two websites")
+except sqlite3.IntegrityError:
+    pass
+
+db.execute("UPDATE custom_domains SET status='pending_provider', verified_at='2026-12-21T00:00:00Z', provider_hostname_id='cf-host-a' WHERE id='domain-a'")
+db.execute("UPDATE custom_domains SET status='active', certificate_status='active', activated_at='2026-12-21T00:01:00Z', is_primary=1 WHERE id='domain-a'")
+try:
+    db.execute("INSERT INTO custom_domains (id,tenant_id,website_id,hostname,verification_token_hash,created_by,status,verified_at,activated_at,certificate_status,is_primary) VALUES ('domain-a2','tenant-a','site-a','shop.client-a.example','hash-a2','user-a','active','2026-12-21','2026-12-21','active',1)")
+    raise AssertionError("A website was allowed two active primary domains")
+except sqlite3.IntegrityError:
+    pass
+
+try:
+    db.execute("INSERT INTO custom_domains (id,tenant_id,website_id,hostname,verification_token_hash,created_by,status) VALUES ('domain-cross','tenant-b','site-a','cross.example.test','hash-cross','user-a','pending_verification')")
+    raise AssertionError("Cross-tenant website domain association was accepted")
 except sqlite3.IntegrityError:
     pass
 
