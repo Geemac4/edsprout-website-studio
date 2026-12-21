@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { servePublicWebsite, servePublicReleaseMedia } from "../src/public-site.js";
 
 function publicSiteEnv({ domain = true } = {}) {
+  const queries = [];
   const snapshot = {
     site: { businessName: "Example Business", tagline: "Growing online", logoAssetId: "asset-1" },
     theme: { primary: "#123456" }
@@ -10,6 +11,7 @@ function publicSiteEnv({ domain = true } = {}) {
   return {
     DB: {
       prepare(sql) {
+        queries.push(sql);
         return { bind(...values) {
           return {
             first: async () => {
@@ -27,6 +29,7 @@ function publicSiteEnv({ domain = true } = {}) {
         }};
       }
     },
+    queries,
     MEDIA: {
       get: async key => key === "tenant/tenant-1/website/site-1/private-asset"
         ? { body: new Blob([Uint8Array.from([1,2,3])]).stream() }
@@ -52,7 +55,7 @@ test("does not serve an unregistered hostname", async () => {
   assert.equal(response, null);
 });
 
-test("does not expose private media unless the asset belongs to the active release", async () => {
+test("serves media only from releases that were published for the active website", async () => {
   const env = publicSiteEnv();
   const missing = await servePublicReleaseMedia(new Request("https://www.example.test/__edsprout/media/release-1/other"), env, "release-1", "other");
   assert.equal(missing.status, 404);
@@ -60,4 +63,5 @@ test("does not expose private media unless the asset belongs to the active relea
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "public, max-age=31536000, immutable");
   assert.equal(response.headers.get("content-type"), "image/png");
+  assert.ok(env.queries.some(sql => sql.includes("r.status IN")));
 });
