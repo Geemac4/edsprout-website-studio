@@ -8,7 +8,7 @@ import { getWebsitePreview } from "./preview.js";
 import { provisionClientWorkspace } from "./client-provisioning.js";
 import { prepareWebsiteRelease, listWebsiteReleases, activateWebsiteRelease } from "./publishing.js";
 import { servePublicWebsite, servePublicReleaseMedia } from "./public-site.js";
-import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnverifiedWebsiteDomain } from "./domain-api.js";
+import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnverifiedWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain } from "./domain-api.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -143,7 +143,7 @@ export default {
         return json({ websites: rows.results ?? [] });
       }
 
-      const domainsMatch = url.pathname.match(/^[/]api[/]workspaces[/]([a-zA-Z0-9_-]+)[/]websites[/]([a-zA-Z0-9_-]+)[/]domains(?:[/]([a-zA-Z0-9_-]+)(?:[/](verify))?)?$/);
+      const domainsMatch = url.pathname.match(/^[/]api[/]workspaces[/]([a-zA-Z0-9_-]+)[/]websites[/]([a-zA-Z0-9_-]+)[/]domains(?:[/]([a-zA-Z0-9_-]+)(?:[/](verify|provision|refresh))?)?$/);
       if (domainsMatch) {
         const [, tenantId, websiteId, domainId, verifyAction] = domainsMatch;
         const membership = await getMembership(env.DB, tenantId, identity.userId);
@@ -151,7 +151,7 @@ export default {
         const website = await env.DB.prepare("SELECT id FROM websites WHERE tenant_id = ? AND id = ?").bind(tenantId, websiteId).first();
         if (!website) return errorResponse(404, "WEBSITE_NOT_FOUND", "Website not found.");
         if (request.method === "GET" && !domainId) {
-          return json({ domains: await listWebsiteDomains(env.DB, tenantId, websiteId) });
+          return json({ domains: await listWebsiteDomains(env.DB, tenantId, websiteId, ["owner", "admin"].includes(membership.role)), providerSetupAvailable: Boolean(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_SAAS_TARGET) });
         }
         if (!["owner", "admin"].includes(membership.role)) {
           return errorResponse(403, "FORBIDDEN", "Only workspace owners and administrators can manage website domains.");
@@ -165,6 +165,16 @@ export default {
         }
         if (request.method === "POST" && domainId && verifyAction === "verify") {
           const result = await verifyWebsiteDomain(env.DB, { tenantId, websiteId, domainId, userId: identity.userId });
+          if (result.response) return result.response;
+          return json(result);
+        }
+        if (request.method === "POST" && domainId && verifyAction === "provision") {
+          const result = await provisionCloudflareDomain(env.DB, env, { tenantId, websiteId, domainId, userId: identity.userId });
+          if (result.response) return result.response;
+          return json(result);
+        }
+        if (request.method === "POST" && domainId && verifyAction === "refresh") {
+          const result = await refreshCloudflareDomain(env.DB, env, { tenantId, websiteId, domainId, userId: identity.userId });
           if (result.response) return result.response;
           return json(result);
         }
