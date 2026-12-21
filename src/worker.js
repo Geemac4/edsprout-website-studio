@@ -4,6 +4,7 @@ import { createAuth } from "./auth.js";
 import { getMembership, canEdit, isPlatformOperator } from "./access.js";
 import { validateContentItems } from "./content-schema.js";
 import { listMedia, uploadMedia, getMedia, deleteMedia } from "./media-api.js";
+import { getWebsitePreview } from "./preview.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -110,6 +111,12 @@ export default {
           "SELECT id, name, slug, status, content_version, updated_at FROM websites WHERE tenant_id = ? ORDER BY updated_at DESC"
         ).bind(tenantId).all();
         return json({ websites: rows.results ?? [] });
+      }
+
+      const previewMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/preview$/);
+      if (previewMatch && request.method === "GET") {
+        const [, tenantId, websiteId] = previewMatch;
+        return await getWebsitePreview(env.DB, identity, tenantId, websiteId);
       }
 
       const mediaMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/media(?:\/([a-zA-Z0-9_-]+))?$/);
