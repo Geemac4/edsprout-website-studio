@@ -1036,9 +1036,9 @@ async function loadReleaseHistory() {
       const details = document.createElement("span"); details.textContent = "Content version " + release.contentVersion + " · " + release.status;
       const date = document.createElement("time"); date.textContent = new Date(release.createdAt).toLocaleString();
       item.append(heading, details, date);
-      if (release.status === "prepared" && canPublishWebsite) {
+      if (["prepared", "superseded"].includes(release.status) && canPublishWebsite) {
         const publish = document.createElement("button");
-        publish.type = "button"; publish.className = "secondary-button"; publish.textContent = "Activate release";
+        publish.type = "button"; publish.className = "secondary-button"; publish.textContent = release.status === "superseded" ? "Restore this version" : "Activate release";
         publish.addEventListener("click", async () => {
           publish.disabled = true;
           if (status) status.textContent = "Checking the release and its images before activation…";
@@ -1048,8 +1048,8 @@ async function loadReleaseHistory() {
             const payload = await result.json();
             if (!result.ok) throw new Error(payload.message || "The release could not be activated.");
             if (status) status.textContent = payload.public
-              ? "Release " + release.releaseNumber + " is active on " + payload.hostname + "."
-              : "Release " + release.releaseNumber + " is now the active version. Connect a verified website address before visitors can reach it.";
+              ? (payload.release.restored ? "Previous release " : "Release ") + release.releaseNumber + " is active on " + payload.hostname + "."
+              : (payload.release.restored ? "Previous release " : "Release ") + release.releaseNumber + " is now the active version. Connect a verified website address before visitors can reach it.";
             await loadReleaseHistory();
           } catch (error) {
             if (status) status.textContent = error.message || "The release could not be activated.";
