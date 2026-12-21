@@ -58,6 +58,19 @@
           <p class="login-status" id="login-status" role="status" aria-live="polite"></p>
           <button class="primary-button" id="login-submit" type="submit">Sign in</button>
         </form>
+        <div class="auth-extra"><button class="text-button" id="forgot-password-open" type="button">Forgot password?</button></div>
+        <form id="forgot-password-form" hidden>
+          <label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+          <p class="login-status" id="forgot-password-status" role="status" aria-live="polite"></p>
+          <button class="primary-button" id="forgot-password-submit" type="submit">Send reset link</button>
+          <button class="text-button" id="back-to-login" type="button">Back to sign in</button>
+        </form>
+        <form id="reset-password-form" hidden>
+          <label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+          <label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+          <p class="login-status" id="reset-password-status" role="status" aria-live="polite"></p>
+          <button class="primary-button" id="reset-password-submit" type="submit">Set new password</button>
+        </form>
         <p class="field-hint">Need access? Contact EdSprout support. New accounts are created by EdSprout.</p>
       </section>
 
