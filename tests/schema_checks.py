@@ -7,7 +7,7 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains", "website_releases", "website_release_assets"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains", "website_subdomains", "website_releases", "website_release_assets"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
@@ -134,7 +134,7 @@ except sqlite3.IntegrityError:
 
 
 domain_cols = {row[1] for row in db.execute("PRAGMA table_info(custom_domains)")}
-assert {"tenant_id", "website_id", "hostname", "status", "verification_token_hash", "provider_hostname_id", "certificate_status", "is_primary", "created_by", "verification_expires_at", "provider_hostname_status", "provider_validation_json", "provider_ownership_json", "provider_cname_target", "provider_checked_at"} <= domain_cols
+assert {"tenant_id", "website_id", "hostname", "status", "verification_token_hash", "provider_hostname_id", "certificate_status", "is_primary", "created_by", "verification_expires_at", "provider_hostname_status", "provider_validation_json", "provider_ownership_json", "provider_cname_target", "provider_checked_at", "removal_requested_at"} <= domain_cols
 
 db.execute("INSERT INTO custom_domains (id,tenant_id,website_id,hostname,verification_token_hash,created_by) VALUES ('domain-a','tenant-a','site-a','www.client-a.example','hash-a','user-a')")
 try:
@@ -156,5 +156,27 @@ try:
     raise AssertionError("Cross-tenant website domain association was accepted")
 except sqlite3.IntegrityError:
     pass
+
+
+subdomain_cols = {row[1] for row in db.execute("PRAGMA table_info(website_subdomains)")}
+assert {"tenant_id", "website_id", "slug", "hostname", "status", "created_by", "created_at", "updated_at"} <= subdomain_cols
+db.execute("INSERT INTO website_subdomains (id,tenant_id,website_id,slug,hostname,created_by) VALUES ('subdomain-a','tenant-a','site-a','client-a','client-a.sites.edsprout.test','user-a')")
+try:
+    db.execute("INSERT INTO custom_domains (id,tenant_id,website_id,hostname,verification_token_hash,created_by) VALUES ('domain-subdomain-conflict','tenant-b','site-b','client-a.sites.edsprout.test','hash-subdomain','user-a')")
+    raise AssertionError("A custom domain was allowed to claim an EdSprout subdomain")
+except sqlite3.IntegrityError:
+    pass
+try:
+    db.execute("INSERT INTO website_subdomains (id,tenant_id,website_id,slug,hostname,created_by) VALUES ('subdomain-custom-conflict','tenant-b','site-b','www-client-a','www.client-a.example','user-a')")
+    raise AssertionError("An EdSprout subdomain was allowed to claim a custom domain")
+except sqlite3.IntegrityError:
+    pass
+try:
+    db.execute("INSERT INTO website_subdomains (id,tenant_id,website_id,slug,hostname,created_by) VALUES ('subdomain-duplicate-site','tenant-a','site-a','another','another.sites.edsprout.test','user-a')")
+    raise AssertionError("A website was allowed multiple EdSprout subdomains")
+except sqlite3.IntegrityError:
+    pass
+
+print("EdSprout subdomain ownership and cross-registry hostname uniqueness checks passed.")
 
 print("Media tenant isolation and storage metadata constraints passed.")
