@@ -41,7 +41,7 @@ async function apiRequest(env, path, options = {}, fetcher = fetch) {
   try { payload = await response.json(); }
   catch { throw Object.assign(new Error("Cloudflare returned an unreadable response."), { status: 502, code: "CLOUDFLARE_BAD_RESPONSE" }); }
   if (!response.ok || payload.success !== true) {
-    throw Object.assign(new Error("Cloudflare could not complete the domain request. Check the provider setup and try again."), { status: 502, code: "CLOUDFLARE_REQUEST_FAILED" });
+    throw Object.assign(new Error("Cloudflare could not complete the domain request. Check the provider setup and try again."), { status: 502, code: "CLOUDFLARE_REQUEST_FAILED", providerHttpStatus: response.status });
   }
   return payload.result;
 }
@@ -136,4 +136,25 @@ export function isCloudflareHostnameReady(provider, cnameTargets, hostname, expe
     provider?.certificateStatus === "active" &&
     cnameTargets.includes(expectedTarget.toLowerCase().replace(/[.]$/, "")) &&
     Boolean(hostname);
+}
+
+
+export async function deleteCloudflareHostname(env, providerHostnameId, fetcher = fetch) {
+  const { zoneId } = config(env);
+  if (typeof providerHostnameId !== "string" || !providerHostnameId.trim()) {
+    throw Object.assign(new Error("A valid provider hostname ID is required."), { status: 400, code: "INVALID_PROVIDER_HOSTNAME" });
+  }
+  try {
+    await apiRequest(
+      env,
+      "/zones/" + zoneId + "/custom_hostnames/" + encodeURIComponent(providerHostnameId),
+      { method: "DELETE" },
+      fetcher
+    );
+    return { deleted: true, alreadyAbsent: false };
+  } catch (error) {
+    // A retry after Cloudflare deleted the hostname but before D1 cleanup is safe.
+    if (error?.providerHttpStatus === 404) return { deleted: true, alreadyAbsent: true };
+    throw error;
+  }
 }
