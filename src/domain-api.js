@@ -1,5 +1,6 @@
 import { errorResponse } from "./http.js";
 import { buildDnsVerificationRecord, normalizeHostname } from "./domain-validation.js";
+import { createOrFindCloudflareHostname, getCloudflareHostname, lookupCnameTargets, isCloudflareHostnameReady } from "./cloudflare-saas.js";
 
 const MAX_DOMAINS_PER_WEBSITE = 5;
 const VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -21,19 +22,29 @@ function createToken() {
   return [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
 }
 
-function safeDomain(row) {
-  return {
+function safeDomain(row, includeProviderDetails = false) {
+  const value = {
     id: row.id, hostname: row.hostname, status: row.status,
     certificateStatus: row.certificate_status, isPrimary: Boolean(row.is_primary),
-    createdAt: row.created_at, verifiedAt: row.verified_at, activatedAt: row.activated_at
+    createdAt: row.created_at, verifiedAt: row.verified_at, activatedAt: row.activated_at,
+    providerProvisioned: Boolean(row.provider_hostname_id),
+    providerHostnameStatus: row.provider_hostname_status ?? null,
+    cnameTarget: row.provider_cname_target ?? null
   };
+  if (includeProviderDetails) {
+    try { value.providerValidationRecords = JSON.parse(row.provider_validation_json ?? "[]"); }
+    catch { value.providerValidationRecords = []; }
+    try { value.providerOwnershipVerification = row.provider_ownership_json ? JSON.parse(row.provider_ownership_json) : null; }
+    catch { value.providerOwnershipVerification = null; }
+  }
+  return value;
 }
 
-export async function listWebsiteDomains(db, tenantId, websiteId) {
+export async function listWebsiteDomains(db, tenantId, websiteId, includeProviderDetails = false) {
   const rows = await db.prepare(
-    "SELECT id, hostname, status, certificate_status, is_primary, created_at, verified_at, activated_at FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status <> 'removed' ORDER BY created_at DESC"
+    "SELECT id, hostname, status, certificate_status, is_primary, created_at, verified_at, activated_at, provider_hostname_id, provider_hostname_status, provider_validation_json, provider_ownership_json, provider_cname_target FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status <> 'removed' ORDER BY created_at DESC"
   ).bind(tenantId, websiteId).all();
-  return (rows.results ?? []).map(safeDomain);
+  return (rows.results ?? []).map(row => safeDomain(row, includeProviderDetails));
 }
 
 export async function addWebsiteDomain(db, input) {
@@ -131,4 +142,75 @@ export async function removeUnverifiedWebsiteDomain(db, input) {
     return { response: errorResponse(409, "DOMAIN_CANNOT_BE_REMOVED", "Only a domain awaiting DNS verification can be removed here. Provider-connected domains require a safe disconnection process.") };
   }
   return { removed: true };
+}
+
+
+export async function provisionCloudflareDomain(db, env, input) {
+  const row = await db.prepare(
+    "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
+  ).bind(input.domainId, input.tenantId, input.websiteId).first();
+  if (!row || row.status !== "pending_provider") {
+    return { response: errorResponse(409, "DOMAIN_NOT_READY_FOR_PROVIDER", "Verify domain ownership before starting hosting setup.") };
+  }
+  const provider = row.provider_hostname_id
+    ? await getCloudflareHostname(env, row.provider_hostname_id)
+    : await createOrFindCloudflareHostname(env, row);
+
+  const now = new Date().toISOString();
+  const statements = [
+    db.prepare("UPDATE custom_domains SET provider_hostname_id = ?, provider_hostname_status = ?, certificate_status = ?, provider_validation_json = ?, provider_ownership_json = ?, provider_cname_target = ?, provider_checked_at = ? WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'pending_provider'")
+      .bind(provider.providerHostnameId, provider.hostnameStatus, provider.certificateStatus, JSON.stringify(provider.validationRecords), provider.ownershipVerification ? JSON.stringify(provider.ownershipVerification) : null, provider.cname.value, now, input.domainId, input.tenantId, input.websiteId),
+    db.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'domain.provider_setup_started', 'custom_domain', ?, ? WHERE EXISTS (SELECT 1 FROM custom_domains WHERE id = ? AND provider_hostname_id = ?)")
+      .bind(crypto.randomUUID(), input.tenantId, input.userId, input.domainId, JSON.stringify({ hostname: row.hostname }), input.domainId, provider.providerHostnameId)
+  ];
+  const results = await db.batch(statements);
+  if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1) {
+    throw Object.assign(new Error("The provider setup result could not be saved. Refresh the domain and retry safely."), { status: 409, code: "DOMAIN_PROVIDER_SAVE_FAILED" });
+  }
+  return {
+    domain: {
+      id: input.domainId, hostname: row.hostname, status: "pending_provider",
+      providerHostnameStatus: provider.hostnameStatus,
+      certificateStatus: provider.certificateStatus,
+      providerValidationRecords: provider.validationRecords,
+      providerOwnershipVerification: provider.ownershipVerification,
+      cname: provider.cname
+    }
+  };
+}
+
+export async function refreshCloudflareDomain(db, env, input) {
+  const row = await db.prepare(
+    "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
+  ).bind(input.domainId, input.tenantId, input.websiteId).first();
+  if (!row || !row.provider_hostname_id || !["pending_provider", "active"].includes(row.status)) {
+    return { response: errorResponse(409, "DOMAIN_PROVIDER_NOT_STARTED", "Hosting setup has not been started for this domain yet.") };
+  }
+
+  const provider = await getCloudflareHostname(env, row.provider_hostname_id);
+  const cnameTargets = await lookupCnameTargets(row.hostname);
+  const expectedTarget = String(env.CLOUDFLARE_SAAS_TARGET ?? "").toLowerCase().replace(/[.]$/, "");
+  const ready = isCloudflareHostnameReady(provider, cnameTargets, row.hostname, expectedTarget);
+  const now = new Date().toISOString();
+  const nextStatus = ready ? "active" : row.status;
+  const statements = [
+    db.prepare("UPDATE custom_domains SET status = ?, certificate_status = ?, provider_hostname_status = ?, provider_validation_json = ?, provider_ownership_json = ?, provider_cname_target = ?, provider_checked_at = ?, activated_at = CASE WHEN ? = 'active' THEN COALESCE(activated_at, ?) ELSE activated_at END, is_primary = CASE WHEN ? = 'active' AND NOT EXISTS (SELECT 1 FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND is_primary = 1 AND id <> ?) THEN 1 ELSE is_primary END WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND status IN ('pending_provider','active')")
+      .bind(nextStatus, provider.certificateStatus, provider.hostnameStatus, JSON.stringify(provider.validationRecords), provider.ownershipVerification ? JSON.stringify(provider.ownershipVerification) : null, provider.cname.value, now, nextStatus, now, nextStatus, input.tenantId, input.websiteId, input.domainId, input.domainId, input.tenantId, input.websiteId, row.provider_hostname_id),
+    db.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'domain.activated', 'custom_domain', ?, ? WHERE EXISTS (SELECT 1 FROM custom_domains WHERE id = ? AND status = 'active' AND activated_at = ?)")
+      .bind(crypto.randomUUID(), input.tenantId, input.userId, input.domainId, JSON.stringify({ hostname: row.hostname }), input.domainId, now)
+  ];
+  const results = await db.batch(statements);
+  if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1) {
+    throw Object.assign(new Error("The provider status could not be saved. Refresh the page and try again."), { status: 409, code: "DOMAIN_PROVIDER_REFRESH_FAILED" });
+  }
+  return {
+    domain: {
+      id: input.domainId, hostname: row.hostname, status: nextStatus,
+      providerHostnameStatus: provider.hostnameStatus,
+      certificateStatus: provider.certificateStatus,
+      cnameVerified: cnameTargets.includes(expectedTarget),
+      ready,
+      message: ready ? "Domain and TLS certificate are ready." : "Waiting for Cloudflare hostname activation, certificate deployment, and the DNS CNAME record."
+    }
+  };
 }
