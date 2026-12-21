@@ -5,6 +5,7 @@ import { getMembership, canEdit, isPlatformOperator } from "./access.js";
 import { validateContentItems } from "./content-schema.js";
 import { listMedia, uploadMedia, getMedia, deleteMedia } from "./media-api.js";
 import { getWebsitePreview } from "./preview.js";
+import { provisionClientWorkspace } from "./client-provisioning.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -46,6 +47,24 @@ export default {
       if (url.pathname.startsWith("/api/platform/")) {
         if (!(await isPlatformOperator(env.DB, identity.userId))) {
           return errorResponse(404, "NOT_FOUND", "Route not found.");
+        }
+
+        if (url.pathname === "/api/platform/clients" && request.method === "POST") {
+          let body;
+          try { body = await request.json(); } catch {
+            return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON.");
+          }
+          const result = await provisionClientWorkspace(
+            env.DB,
+            auth,
+            body,
+            identity.userId,
+            env.APP_BASE_URL
+          );
+          if (result.status >= 400) {
+            return errorResponse(result.status, result.body.error, result.body.message);
+          }
+          return json(result.body, result.status);
         }
 
         if (url.pathname === "/api/platform/workspaces" && request.method === "GET") {
