@@ -72,4 +72,5 @@ test("public hostname lookup excludes domains whose provider removal has started
   await servePublicWebsite(new Request("https://www.example.test/"), env);
   const query = env.queries.find(sql => sql.includes("FROM custom_domains"));
   assert.match(query, /removal_requested_at IS NULL/);
+  assert.match(query, /FROM website_subdomains/);
 });
