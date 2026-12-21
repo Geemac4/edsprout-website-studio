@@ -78,6 +78,50 @@ function domainPath() {
     "/websites/" + encodeURIComponent(activeWebsite.website.id) + "/domains";
 }
 
+function subdomainPath() {
+  if (!activeWebsite) return "";
+  return "/api/workspaces/" + encodeURIComponent(activeWebsite.workspace.id) +
+    "/websites/" + encodeURIComponent(activeWebsite.website.id) + "/subdomain";
+}
+
+async function loadWebsiteSubdomain() {
+  const panel = document.getElementById("platform-subdomain");
+  if (!panel || !activeWebsite) return;
+  try {
+    const response = await fetch(subdomainPath(), { credentials: "same-origin" });
+    const data = await response.json();
+    if (!response.ok || !data.available) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    const suffix = document.getElementById("subdomain-suffix");
+    const input = document.getElementById("subdomain-slug");
+    const form = document.getElementById("subdomain-form");
+    const current = document.getElementById("subdomain-current");
+    const link = document.getElementById("subdomain-link");
+    const status = document.getElementById("subdomain-status");
+    const remove = document.getElementById("remove-subdomain");
+    if (suffix) suffix.textContent = "." + data.baseDomain;
+    if (input) {
+      input.value = data.subdomain?.slug || activeWebsite.website.slug || "";
+      input.disabled = !canManageDomains;
+    }
+    if (form) form.hidden = !canManageDomains;
+    if (current) current.hidden = !data.subdomain;
+    if (link && data.subdomain) {
+      link.href = data.subdomain.url;
+      link.textContent = data.subdomain.hostname;
+    }
+    if (remove) remove.hidden = !canManageDomains || !data.subdomain;
+    if (status) status.textContent = data.subdomain
+      ? "Your EdSprout website address is reserved. It will display the published website when a release is live."
+      : "Choose an address for your website. It will be available when you publish a release.";
+  } catch {
+    panel.hidden = true;
+  }
+}
+
 function showDomainInstructions(record) {
   const panel = document.getElementById("domain-instructions");
   if (!panel) return;
@@ -248,6 +292,7 @@ async function loadWebsiteDomains() {
       }
       list.append(item);
     }
+    await loadWebsiteSubdomain();
   } catch (error) {
     if (status) status.textContent = error.message || "Domains could not be loaded.";
   }
@@ -279,6 +324,50 @@ document.getElementById("domain-add-form")?.addEventListener("submit", async eve
     if (status) status.textContent = error.message || "The domain could not be added.";
   } finally {
     button.disabled = false;
+  }
+});
+
+
+document.getElementById("subdomain-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!activeWebsite || !canManageDomains) return;
+  const input = document.getElementById("subdomain-slug");
+  const button = document.getElementById("save-subdomain");
+  const status = document.getElementById("subdomain-status");
+  if (button) button.disabled = true;
+  if (status) status.textContent = "Saving your EdSprout website address…";
+  try {
+    const response = await fetch(subdomainPath(), {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: input?.value || "" })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || "The website address could not be saved.");
+    if (status) status.textContent = "Your EdSprout website address has been saved.";
+    await loadWebsiteSubdomain();
+  } catch (error) {
+    if (status) status.textContent = error.message || "The website address could not be saved.";
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
+
+document.getElementById("remove-subdomain")?.addEventListener("click", async () => {
+  if (!activeWebsite || !canManageDomains) return;
+  const button = document.getElementById("remove-subdomain");
+  const status = document.getElementById("subdomain-status");
+  if (button) button.disabled = true;
+  if (status) status.textContent = "Removing the EdSprout website address…";
+  try {
+    const response = await fetch(subdomainPath(), { method: "DELETE", credentials: "same-origin" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || "The website address could not be removed.");
+    if (status) status.textContent = "The EdSprout website address has been removed.";
+    await loadWebsiteSubdomain();
+  } catch (error) {
+    if (status) status.textContent = error.message || "The website address could not be removed.";
+    if (button) button.disabled = false;
   }
 });
 
