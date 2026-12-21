@@ -8,7 +8,7 @@ import { listMedia, uploadMedia, getMedia, deleteMedia } from "./media-api.js";
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/health") {
@@ -20,7 +20,7 @@ export default {
         return env.ASSETS.fetch(request);
       }
 
-      const auth = env.AUTH || createAuth(env);
+      const auth = env.AUTH || createAuth(env, ctx);
       if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) {
         if (!auth) return errorResponse(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured yet.");
         return auth.handler(request);
