@@ -117,5 +117,22 @@ The email adapter is implemented but cannot deliver messages until EdSprout conf
 - Cloudflare client IP is read from `cf-connecting-ip`.
 - Auth remains fail-closed if the D1 binding, secret or base URL is absent.
 - The app's `users.identity_subject` remains the link between Better Auth's user ID and EdSprout's internal authorization user ID.
+- Better Auth's Admin plugin is configured with a custom least-privilege role that grants only `user.create`; broad admin actions such as banning, deleting, impersonation and session management are not granted.
+- Better Auth admin routes are additionally hidden unless the authenticated identity maps to an active EdSprout platform operator.
+- Migration `0007_better_auth_admin.sql` adds the plugin's schema fields. CI compares the combined migrations against the generated schema using SQLite column metadata.
 
-Still outstanding: provision the D1 database and Worker secrets, configure transactional email for verification and password resets, implement audited EdSprout-controlled account provisioning, and run end-to-end tests against the actual D1 binding. The generated migration is checked against the pinned Better Auth schema during CI. Do not treat the auth endpoints as ready for real users until those steps pass.
+Still outstanding: bootstrap the first platform operator through a controlled database procedure, implement the complete audited client account plus workspace provisioning workflow, test account verification and password setup end to end, provision the D1 database and Worker secrets, configure transactional email, and run end-to-end tests against the actual D1 binding. The admin plugin is not a public sign-up route and the account-creation endpoint must not be treated as ready for client onboarding until the bootstrap and provisioning workflow pass.
+
+
+### Staff account administration boundary
+
+The pinned Better Auth Admin plugin is configured in `src/auth.js` and the schema-generation configuration. Its custom access role grants only the `user.create` permission. This deliberately avoids granting the default admin role's wider abilities, including account deletion, banning, password changes, session inspection or impersonation. The synthetic-user configuration also supplies safe default plugin fields when Better Auth applies email-enumeration protection.
+
+There are two independent checks on administrative requests:
+
+1. Better Auth validates the session and the auth user's restricted `admin` role.
+2. Before a request reaches a Better Auth `/admin/*` endpoint, the Worker resolves the session to an active EdSprout application user and confirms that user is an active row in `platform_operators`.
+
+The Better Auth role is therefore not a substitute for EdSprout's operator directory, and a tenant owner/admin/editor role never grants platform-wide account administration. Tests cover both the denied non-operator path and the allowed platform-operator gate.
+
+The first operator still needs a controlled bootstrap procedure after D1 is provisioned. The staff-only account creation capability is a foundation, not a complete onboarding workflow: the next implementation must safely create the matching EdSprout user record, workspace, owner membership and draft website, then deliver a verified account setup flow without exposing temporary credentials or leaving partially provisioned access.
