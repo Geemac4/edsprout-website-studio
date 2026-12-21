@@ -1,6 +1,8 @@
 import { json, errorResponse } from "./http.js";
 import { requireIdentity } from "./identity.js";
-import { getMembership, canEdit } from "./access.js";
+import { getMembership, canEdit, isPlatformOperator } from "./access.js";
+
+const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
 export default {
   async fetch(request, env) {
@@ -15,11 +17,62 @@ export default {
         return env.ASSETS.fetch(request);
       }
 
-      // Identity verification is delegated to a configured, managed identity
-      // integration. Until configured, all protected routes fail closed.
       const identity = await requireIdentity(request, env);
       if (url.pathname === "/api/me" && request.method === "GET") {
         return json({ user: { id: identity.userId, email: identity.email } });
+      }
+
+      // Platform administration is a separate global privilege, never a tenant role.
+      if (url.pathname.startsWith("/api/platform/")) {
+        if (!(await isPlatformOperator(env.DB, identity.userId))) {
+          return errorResponse(404, "NOT_FOUND", "Route not found.");
+        }
+
+        if (url.pathname === "/api/platform/workspaces" && request.method === "GET") {
+          const rows = await env.DB.prepare(
+            "SELECT t.id, t.name, t.slug, t.status, t.created_at, COUNT(DISTINCT w.id) AS website_count, COUNT(DISTINCT m.user_id) AS member_count FROM tenants t LEFT JOIN websites w ON w.tenant_id = t.id LEFT JOIN memberships m ON m.tenant_id = t.id GROUP BY t.id ORDER BY t.created_at DESC"
+          ).all();
+          return json({ workspaces: rows.results ?? [] });
+        }
+
+        if (url.pathname === "/api/platform/workspaces" && request.method === "POST") {
+          let body;
+          try { body = await request.json(); } catch { return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON."); }
+          const { name, slug, ownerUserId, websiteName, websiteSlug } = body ?? {};
+          if (typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
+              !validSlug(slug) || typeof ownerUserId !== "string" || !ownerUserId.trim() ||
+              typeof websiteName !== "string" || !websiteName.trim() || websiteName.trim().length > 120 ||
+              !validSlug(websiteSlug)) {
+            return errorResponse(400, "INVALID_INPUT", "Provide a workspace name, valid slug, existing owner user ID, website name and valid website slug.");
+          }
+          const owner = await env.DB.prepare(
+            "SELECT id FROM users WHERE id = ? AND status = 'active'"
+          ).bind(ownerUserId).first();
+          if (!owner) return errorResponse(400, "OWNER_NOT_FOUND", "The selected owner account does not exist or is inactive.");
+          const duplicate = await env.DB.prepare(
+            "SELECT 1 AS found FROM tenants WHERE slug = ?"
+          ).bind(slug).first();
+          if (duplicate) return errorResponse(409, "SLUG_IN_USE", "That workspace slug is already in use.");
+
+          const tenantId = crypto.randomUUID();
+          const websiteId = crypto.randomUUID();
+          const now = new Date().toISOString();
+          const statements = [
+            env.DB.prepare("INSERT INTO tenants (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+              .bind(tenantId, name.trim(), slug, now, now),
+            env.DB.prepare("INSERT INTO memberships (tenant_id, user_id, role) VALUES (?, ?, 'owner')")
+              .bind(tenantId, ownerUserId),
+            env.DB.prepare("INSERT INTO websites (id, tenant_id, name, slug, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'draft', ?, ?)")
+              .bind(websiteId, tenantId, websiteName.trim(), websiteSlug, now, now),
+            env.DB.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) VALUES (?, ?, ?, 'workspace.created', 'tenant', ?, ?)")
+              .bind(crypto.randomUUID(), tenantId, identity.userId, tenantId, JSON.stringify({ ownerUserId, websiteId }))
+          ];
+          const results = await env.DB.batch(statements);
+          if (results.some(result => !result.success || result.meta?.changes !== 1)) {
+            return errorResponse(409, "WORKSPACE_CREATE_FAILED", "The workspace could not be created. Check that its identifiers are unique and try again.");
+          }
+          return json({ created: true, workspace: { id: tenantId, name: name.trim(), slug, ownerUserId }, website: { id: websiteId, name: websiteName.trim(), slug: websiteSlug, status: "draft" } }, 201);
+        }
       }
 
       if (url.pathname === "/api/workspaces" && request.method === "GET") {
@@ -45,13 +98,13 @@ export default {
         const [, tenantId, websiteId] = match;
         const membership = await getMembership(env.DB, tenantId, identity.userId);
         if (!membership) return errorResponse(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
-        const rows = await env.DB.prepare(
-          "SELECT content_key, content_json, updated_at FROM site_content WHERE tenant_id = ? AND website_id = ? ORDER BY content_key"
-        ).bind(tenantId, websiteId).all();
         const site = await env.DB.prepare(
           "SELECT id, name, slug, status, content_version FROM websites WHERE tenant_id = ? AND id = ?"
         ).bind(tenantId, websiteId).first();
         if (!site) return errorResponse(404, "WEBSITE_NOT_FOUND", "Website not found.");
+        const rows = await env.DB.prepare(
+          "SELECT content_key, content_json, updated_at FROM site_content WHERE tenant_id = ? AND website_id = ? ORDER BY content_key"
+        ).bind(tenantId, websiteId).all();
         return json({ website: site, content: rows.results ?? [] });
       }
 
