@@ -33,3 +33,6 @@ These endpoints require an active record in `platform_operators`. Client workspa
 
 ## Status codes
 400 invalid input; 401 unauthenticated; 403 insufficient role; 404 resource, workspace or inaccessible platform route not found; 409 version conflict or workspace creation conflict; 503 identity integration not configured.
+
+## Membership invitation implementation status
+The database includes tenant-scoped invitation records with hashed tokens, seven-day expiry, accepted/revoked state and a database role constraint. Server-side token generation and verified-email eligibility helpers are implemented and tested. No invitation creation or acceptance HTTP endpoint is exposed yet; those routes depend on live verified-email authentication and transactional email delivery.
