@@ -25,3 +25,5 @@ jobs:
         run: npm run test:node
       - name: Validate database schema
         run: npm run test:schema
+      - name: Run offline deployment preflight
+        run: npm run preflight
