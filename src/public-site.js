@@ -20,7 +20,7 @@ export async function servePublicWebsite(request, env) {
   if (!HOST_PATTERN.test(hostname)) return null;
 
   const row = await env.DB.prepare(
-    "SELECT w.id, w.tenant_id, w.name, w.status, w.current_release_id, r.snapshot_json FROM custom_domains d JOIN websites w ON w.tenant_id = d.tenant_id AND w.id = d.website_id JOIN tenants t ON t.id = w.tenant_id JOIN website_releases r ON r.id = w.current_release_id AND r.tenant_id = w.tenant_id AND r.website_id = w.id WHERE d.hostname = ? AND d.status = 'active' AND d.certificate_status = 'active' AND t.status = 'active' AND w.status = 'published' AND r.status = 'active' LIMIT 1"
+    "SELECT w.id, w.tenant_id, w.name, w.status, w.current_release_id, r.snapshot_json FROM custom_domains d JOIN websites w ON w.tenant_id = d.tenant_id AND w.id = d.website_id JOIN tenants t ON t.id = w.tenant_id JOIN website_releases r ON r.id = w.current_release_id AND r.tenant_id = w.tenant_id AND r.website_id = w.id WHERE d.hostname = ? AND d.status = 'active' AND d.certificate_status = 'active' AND d.removal_requested_at IS NULL AND t.status = 'active' AND w.status = 'published' AND r.status = 'active' LIMIT 1"
   ).bind(hostname).first();
   if (!row) return null;
   if (url.pathname !== "/") {
