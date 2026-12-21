@@ -5,5 +5,8 @@
   "scripts": {
     "test:node": "node --check public/studio.js && node --test tests/*.test.mjs",
     "test:schema": "python tests/schema_checks.py"
+  },
+  "dependencies": {
+    "better-auth": "1.7.31"
   }
 }
