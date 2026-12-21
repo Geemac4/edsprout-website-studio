@@ -7,7 +7,7 @@ This is a preparation document only. It is not an instruction to connect Cloudfl
 Before provisioning, confirm a domain controlled by EdSprout that can host:
 - The management application, for example `studio.yourdomain.com`.
 - The customer CNAME target, for example `customers.yourdomain.com`.
-- Optionally, customer subdomains after the wildcard routing feature is completed.
+- Customer subdomains such as `client-name.yourdomain.com`, using a wildcard DNS record and Worker route on the owned root domain.
 
 The domain must be in an EdSprout-controlled Cloudflare zone. Do not use the Butter & Gold demo site or a client's domain as the platform origin.
 
@@ -30,6 +30,7 @@ In the EdSprout zone:
 3. Create a customer-facing CNAME target such as `customers.yourdomain.com` pointing to the fallback origin.
 4. Confirm the fallback origin and target are active before onboarding any customer hostname.
 5. Confirm the Worker receives the original customer hostname in the request Host header.
+6. For EdSprout-provided addresses, configure wildcard DNS and a Worker route for `*.yourdomain.com/*` to the shared Worker, and verify that edge TLS covers first-level customer hostnames. Use the root zone as the subdomain base, not a nested hostname.
 
 Cloudflare's setup guide describes the fallback origin and optional CNAME target:
 https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/start/getting-started/
@@ -44,6 +45,8 @@ Worker variables:
 - `MAIL_FROM`: sender identity on a verified email domain.
 - `CLOUDFLARE_ZONE_ID`: the EdSprout SaaS zone ID.
 - `CLOUDFLARE_SAAS_TARGET`: the exact customer-facing CNAME target.
+- `PLATFORM_SUBDOMAIN_BASE`: the EdSprout-owned root domain used for client addresses, for example `yourdomain.com`.
+- `PLATFORM_SUBDOMAIN_READY=true`: set only after wildcard DNS, Worker routing and TLS have been verified in staging. Leave unset until then.
 
 Worker secrets:
 - `BETTER_AUTH_SECRET`: a cryptographically random secret of at least 32 characters.
@@ -69,6 +72,7 @@ Before production:
 - Confirm client provisioning and workspace isolation.
 - Test media upload, private preview, release activation and rollback.
 - Test custom domain ownership verification, Cloudflare provider validation records, CNAME routing and certificate readiness using a synthetic domain controlled by EdSprout.
+- Test a synthetic EdSprout-provided hostname under the wildcard base domain, including DNS, TLS, public release routing and unknown-subdomain rejection.
 - Confirm unknown hostnames do not resolve to a client website.
 - Confirm a superseded release's media remains available to cached pages.
 
