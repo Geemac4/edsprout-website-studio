@@ -16,6 +16,11 @@ function config(env) {
   return { token, zoneId, target: normalizedTarget };
 }
 
+export function isCloudflareConfigured(env) {
+  try { config(env); return true; }
+  catch { return false; }
+}
+
 async function apiRequest(env, path, options = {}, fetcher = fetch) {
   const { token } = config(env);
   const response = await fetcher(API_BASE + path, {
