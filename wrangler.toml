@@ -9,10 +9,9 @@ database_name = "edsprout-studio"
 database_id = "REPLACE_AFTER_PROVISIONING"
 migrations_dir = "migrations"
 
-# Bind an identity-provider Worker/service as IDENTITY after selecting and configuring it.
-# [[services]]
-# binding = "IDENTITY"
-# service = "edsprout-identity-adapter"
+# Better Auth will run inside this Worker and use DB directly. No separate
+# IDENTITY service binding is part of the selected architecture.
+# Authentication remains fail-closed until Better Auth is integrated.
 
 [assets]
 directory = "./public"
