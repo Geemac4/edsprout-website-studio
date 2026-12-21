@@ -1,9 +1,10 @@
 import { betterAuth } from "better-auth";
+import { sendAuthEmail, buildAuthEmail } from "./auth-email.js";
 
 // Create the auth instance per Worker request because Cloudflare bindings are
 // request-scoped. Auth endpoints stay unavailable until all required settings
 // are configured, and the protected API continues to fail closed.
-export function createAuth(env) {
+export function createAuth(env, ctx) {
   const baseURLValue = typeof env?.APP_BASE_URL === "string" ? env.APP_BASE_URL.replace(/\/$/, "") : "";
   const secureOrigin = baseURLValue.startsWith("https://");
   const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(baseURLValue);
@@ -15,6 +16,31 @@ export function createAuth(env) {
 
   const baseURL = baseURLValue;
 
+  const deliverAuthEmail = async (user, actionUrl, purpose) => {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(actionUrl);
+    } catch {
+      throw new Error("Authentication email link is invalid.");
+    }
+    if (parsedUrl.origin !== new URL(baseURL).origin) {
+      throw new Error("Authentication email link origin is not trusted.");
+    }
+    const message = buildAuthEmail({
+      recipientName: user?.name,
+      actionUrl: parsedUrl.toString(),
+      purpose
+    });
+    const task = sendAuthEmail(env, {
+      to: user.email,
+      ...message
+    }).catch(() => {
+      console.error("EdSprout authentication email delivery failed.");
+    });
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
+    else await task;
+  };
+
   return betterAuth({
     appName: "EdSprout Website Studio",
     baseURL,
@@ -24,8 +50,18 @@ export function createAuth(env) {
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
+      requireEmailVerification: true,
       minPasswordLength: 12,
-      maxPasswordLength: 128
+      maxPasswordLength: 128,
+      sendResetPassword: async ({ user, url }) => {
+        await deliverAuthEmail(user, url, "password-reset");
+      }
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendVerificationEmail: async ({ user, url }) => {
+        await deliverAuthEmail(user, url, "verification");
+      }
     },
     user: {
       modelName: "auth_users"
