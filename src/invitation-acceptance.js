@@ -10,7 +10,7 @@ function failure(status, code, message) {
  * record together. The token is never returned or written to logs.
  */
 export async function acceptInvitation(db, input) {
-  if (!canAcceptInvitation(input?.identity)) {
+  if (!canAcceptInvitation(input?.identity) || typeof input.identity.userId !== "string" || !input.identity.userId) {
     throw failure(403, "VERIFIED_EMAIL_REQUIRED", "A verified account email is required to accept this invitation.");
   }
 
