@@ -3,7 +3,8 @@ import { normalizeHostname } from "./domain-validation.js";
 
 const RESERVED_LABELS = new Set([
   "www", "api", "app", "admin", "studio", "mail", "ftp", "cdn", "static",
-  "assets", "support", "help", "billing", "status", "auth", "login", "dashboard"
+  "assets", "support", "help", "billing", "status", "auth", "login", "dashboard",
+  "customers", "origin", "platform", "portal", "docs", "blog"
 ]);
 
 export function getPlatformSubdomainConfig(env) {
