@@ -33,7 +33,7 @@
       <header class="topbar">
         <div class="mobile-brand"><span class="brand-mark">E</span><strong>EdSprout Studio</strong></div>
         <div class="crumb">EdSprout <span>/</span> Website Studio</div>
-        <div class="top-actions"><span class="secure-dot"></span><span>Secure workspace</span><div class="avatar">ES</div></div>
+        <div class="top-actions"><span class="secure-dot"></span><span>Secure workspace</span><button class="text-button" id="sign-out" type="button" hidden>Sign out</button><div class="avatar">ES</div></div>
       </header>
 
       <section class="welcome" id="overview">
@@ -48,6 +48,17 @@
       <section class="notice" id="auth-notice" role="status">
         <div class="notice-icon">i</div>
         <div><strong>Your workspace is being prepared.</strong><p>Secure sign-in is not connected yet. Your website data will appear here after your EdSprout account is activated.</p></div>
+      </section>
+
+      <section class="login-panel" id="login-panel" hidden aria-labelledby="login-heading">
+        <div><p class="eyebrow">CLIENT SIGN IN</p><h2 id="login-heading">Sign in to your workspace</h2><p>Use the email address and password provided by EdSprout.</p></div>
+        <form id="login-form">
+          <label>Email address<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+          <p class="login-status" id="login-status" role="status" aria-live="polite"></p>
+          <button class="primary-button" id="login-submit" type="submit">Sign in</button>
+        </form>
+        <p class="field-hint">Need access? Contact EdSprout support. New accounts are created by EdSprout.</p>
       </section>
 
       <section class="section-head" id="websites"><div><p class="eyebrow">WORKSPACE OVERVIEW</p><h2>Your websites</h2></div><span class="muted">Client workspace preview</span></section>
