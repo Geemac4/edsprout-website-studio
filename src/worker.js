@@ -1,6 +1,7 @@
 import { json, errorResponse } from "./http.js";
 import { requireIdentity } from "./identity.js";
 import { getMembership, canEdit, isPlatformOperator } from "./access.js";
+import { validateContentItems } from "./content-schema.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -116,21 +117,13 @@ export default {
 
         let body;
         try { body = await request.json(); } catch { return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON."); }
-        if (!Number.isInteger(body?.expectedVersion) || !Array.isArray(body?.content) || body.content.length < 1 || body.content.length > 100) {
-          return errorResponse(400, "INVALID_INPUT", "Provide expectedVersion and a content array containing 1 to 100 items.");
+        if (!Number.isInteger(body?.expectedVersion)) {
+          return errorResponse(400, "INVALID_INPUT", "Provide a valid expectedVersion.");
         }
-        const contentKeys = new Set();
-        let totalContentBytes = 0;
-        for (const item of body.content) {
-          if (typeof item?.key !== "string" || !/^[a-zA-Z0-9_.-]{1,100}$/.test(item.key) ||
-              typeof item.value !== "string" || item.value.length > 100000) {
-            return errorResponse(400, "INVALID_CONTENT", "Each item needs a valid key and JSON text value.");
-          }
-          if (contentKeys.has(item.key)) return errorResponse(400, "DUPLICATE_CONTENT_KEY", "Each content key may appear only once.");
-          contentKeys.add(item.key);
-          totalContentBytes += new TextEncoder().encode(item.value).length;
-          if (totalContentBytes > 1000000) return errorResponse(413, "CONTENT_TOO_LARGE", "The combined content payload must be under 1 MB.");
-          try { JSON.parse(item.value); } catch { return errorResponse(400, "INVALID_CONTENT", "Content values must be valid JSON text."); }
+        const contentProblem = validateContentItems(body?.content);
+        if (contentProblem) {
+          const tooLarge = contentProblem.includes("under 1 MB");
+          return errorResponse(tooLarge ? 413 : 400, tooLarge ? "CONTENT_TOO_LARGE" : "INVALID_CONTENT", contentProblem);
         }
 
         const current = await env.DB.prepare(
