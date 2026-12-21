@@ -14,6 +14,7 @@ let activeContent = [];
 let activeVersion = 0;
 let canEditWebsite = false;
 let canPublishWebsite = false;
+let canManageDomains = false;
 let mediaAssets = [];
 
 const siteFields = [
@@ -68,6 +69,151 @@ function fillBusinessForm(site) {
   if (values) values.value = Array.isArray(site.coreValues) ? site.coreValues.join(", ") : "";
 }
 
+function domainPath() {
+  if (!activeWebsite) return "";
+  return "/api/workspaces/" + encodeURIComponent(activeWebsite.workspace.id) +
+    "/websites/" + encodeURIComponent(activeWebsite.website.id) + "/domains";
+}
+
+function showDomainInstructions(record) {
+  const panel = document.getElementById("domain-instructions");
+  if (!panel) return;
+  panel.hidden = false;
+  panel.replaceChildren();
+  const heading = document.createElement("strong");
+  heading.textContent = "Add this TXT record at your domain provider";
+  const intro = document.createElement("p");
+  intro.textContent = "This proves that you control the domain. DNS changes can take some time to appear. Keep this page open or copy the value now. EdSprout shows the secret value only once.";
+  const nameLabel = document.createElement("label");
+  nameLabel.textContent = "TXT record name";
+  const name = document.createElement("input");
+  name.readOnly = true; name.value = record.name;
+  const valueLabel = document.createElement("label");
+  valueLabel.textContent = "TXT record value";
+  const value = document.createElement("textarea");
+  value.readOnly = true; value.rows = 2; value.value = record.value;
+  const copy = document.createElement("button");
+  copy.type = "button"; copy.className = "secondary-button"; copy.textContent = "Copy TXT value";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(record.value);
+      copy.textContent = "Copied";
+    } catch {
+      value.focus(); value.select();
+      copy.textContent = "Select and copy the highlighted value";
+    }
+  });
+  panel.append(heading, intro, nameLabel, name, valueLabel, value, copy);
+}
+
+async function loadWebsiteDomains() {
+  const list = document.getElementById("domain-list");
+  const form = document.getElementById("domain-add-form");
+  const status = document.getElementById("domain-status");
+  if (!list || !activeWebsite) return;
+  if (form) form.hidden = !canManageDomains;
+  list.replaceChildren();
+  try {
+    const response = await fetch(domainPath(), { credentials: "same-origin" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Domains could not be loaded.");
+    const domains = data.domains || [];
+    if (!domains.length) {
+      const empty = document.createElement("p");
+      empty.className = "field-hint";
+      empty.textContent = "No domains have been added yet.";
+      list.append(empty);
+    }
+    for (const domain of domains) {
+      const item = document.createElement("article");
+      item.className = "domain-item";
+      const details = document.createElement("div");
+      const hostname = document.createElement("strong");
+      hostname.textContent = domain.hostname;
+      const state = document.createElement("span");
+      state.textContent = domain.status === "pending_verification"
+        ? "Awaiting DNS verification"
+        : domain.status === "pending_provider"
+          ? "Ownership verified · hosting setup pending"
+          : domain.status === "active"
+            ? "Connected"
+            : domain.status;
+      details.append(hostname, state);
+      item.append(details);
+      if (canManageDomains && domain.status === "pending_verification") {
+        const actions = document.createElement("div");
+        actions.className = "domain-actions";
+        const verify = document.createElement("button");
+        verify.type = "button"; verify.className = "secondary-button"; verify.textContent = "Check DNS";
+        verify.addEventListener("click", async () => {
+          verify.disabled = true;
+          if (status) status.textContent = "Checking the TXT record…";
+          try {
+            const result = await fetch(domainPath() + "/" + encodeURIComponent(domain.id) + "/verify", { method: "POST", credentials: "same-origin" });
+            const payload = await result.json();
+            if (!result.ok) throw new Error(payload.error?.message || payload.message || "DNS verification is not complete yet.");
+            if (status) status.textContent = "Domain ownership verified. The hosting provider connection is the next stage. This domain is not live yet.";
+            await loadWebsiteDomains();
+          } catch (error) {
+            if (status) status.textContent = error.message || "DNS verification could not be completed.";
+            verify.disabled = false;
+          }
+        });
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.className = "remove-button"; remove.textContent = "Remove";
+        remove.addEventListener("click", async () => {
+          remove.disabled = true;
+          try {
+            const result = await fetch(domainPath() + "/" + encodeURIComponent(domain.id), { method: "DELETE", credentials: "same-origin" });
+            const payload = await result.json();
+            if (!result.ok) throw new Error(payload.error?.message || "The domain could not be removed.");
+            if (status) status.textContent = "The pending domain has been removed.";
+            await loadWebsiteDomains();
+          } catch (error) {
+            if (status) status.textContent = error.message || "The domain could not be removed.";
+            remove.disabled = false;
+          }
+        });
+        actions.append(verify, remove);
+        item.append(actions);
+      }
+      list.append(item);
+    }
+    if (status && !status.textContent) status.textContent = "Add a domain to receive its DNS verification instructions.";
+  } catch (error) {
+    if (status) status.textContent = error.message || "Domains could not be loaded.";
+  }
+}
+
+document.getElementById("domain-add-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!activeWebsite || !canManageDomains) return;
+  const input = document.getElementById("domain-hostname");
+  const button = document.getElementById("add-domain");
+  const status = document.getElementById("domain-status");
+  const instructions = document.getElementById("domain-instructions");
+  button.disabled = true;
+  if (instructions) { instructions.hidden = true; instructions.replaceChildren(); }
+  if (status) status.textContent = "Reserving your domain and preparing its verification record…";
+  try {
+    const response = await fetch(domainPath(), {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hostname: input.value })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || "The domain could not be added.");
+    showDomainInstructions(data.dnsRecord);
+    input.value = "";
+    if (status) status.textContent = "Domain added. Add the TXT record below, then return here and select Check DNS. The domain is not live yet.";
+    await loadWebsiteDomains();
+  } catch (error) {
+    if (status) status.textContent = error.message || "The domain could not be added.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function openWebsite(workspace, website) {
   showNotice("Opening your website.", "Loading its saved business information securely.");
   const path = `/api/workspaces/${encodeURIComponent(workspace.id)}/websites/${encodeURIComponent(website.id)}/content`;
@@ -89,12 +235,14 @@ async function openWebsite(workspace, website) {
     }
     canEditWebsite = ["owner", "admin", "editor"].includes(workspace.role);
     canPublishWebsite = ["owner", "admin"].includes(workspace.role);
+    canManageDomains = ["owner", "admin"].includes(workspace.role);
     fillBusinessForm(site);
     renderPages(readDocument("pages", []));
     renderProducts(readDocument("products", []));
     renderTheme(readDocument("theme", {}));
     await loadMediaLibrary();
     await loadReleaseHistory();
+    await loadWebsiteDomains();
     for (const control of editorForm.elements) {
       if (control !== saveButton) control.disabled = !canEditWebsite;
     }
