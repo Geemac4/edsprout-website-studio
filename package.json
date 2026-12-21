@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:node": "node --test tests/*.test.mjs",
+    "test:node": "node --check public/studio.js && node --test tests/*.test.mjs",
     "test:schema": "python tests/schema_checks.py"
   }
 }
