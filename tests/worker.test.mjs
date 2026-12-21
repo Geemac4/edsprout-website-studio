@@ -29,10 +29,12 @@ test("protected API fails closed while identity is unconfigured", async () => {
 
 function authenticatedMediaEnv() {
   return {
-    IDENTITY: {
-      fetch: async () => new Response(JSON.stringify({
-        userId: "identity-subject-a", email: "client@example.test", emailVerified: true
-      }), { status: 200, headers: { "content-type": "application/json" } })
+    AUTH: {
+      api: {
+        getSession: async () => ({
+          user: { id: "identity-subject-a", email: "client@example.test", emailVerified: true }
+        })
+      }
     },
     DB: {
       prepare(sql) {
