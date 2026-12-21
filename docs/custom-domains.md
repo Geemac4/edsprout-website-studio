@@ -49,4 +49,6 @@ The easiest setup for most owners is a `www` subdomain CNAME pointing to the EdS
 
 Migration `0008_custom_domains.sql` establishes the tenant-safe domain registry and lifecycle states. `src/domain-validation.js` normalizes public hostnames and builds the TXT ownership record. Tests cover invalid hostnames, IDN normalization and verification record generation.
 
-The following are intentionally not enabled yet: DNS lookup/verification, Cloudflare API provisioning, public hostname dispatch, custom-domain settings UI, certificate polling, and live website delivery. They depend on a configured Cloudflare SaaS zone and the publishing pipeline. Do not ask the user to connect Cloudflare yet.
+The hostname dispatch path is now implemented in the shared Worker: an incoming custom hostname is served only when its domain record is active, its certificate is active, its tenant is active, and its website points to an active release. The public renderer and release-scoped media handler are covered by automated tests.
+
+The following are still not enabled: DNS lookup/ownership verification, Cloudflare API provisioning, custom-domain settings UI, certificate polling, and an EdSprout-provided subdomain flow. The dispatch code cannot serve a real customer domain until a Cloudflare SaaS zone and D1/R2 resources are configured and the hostname provisioning workflow is completed. Do not connect Cloudflare yet.
