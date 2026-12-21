@@ -85,6 +85,9 @@ auth_verification_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_v
 assert {"id", "identifier", "value", "expiresAt"} <= auth_verification_cols
 
 db.execute("INSERT INTO auth_users (id,name,email,emailVerified,createdAt,updatedAt) VALUES ('auth-a','Client A','a@example.test',1,'2026-12-21','2026-12-21')")
+db.execute("INSERT INTO users (id,identity_subject,email,display_name) VALUES ('auth-principal-a','auth-a','A@EXAMPLE.TEST','Client A')")
+mapped = db.execute("SELECT u.id FROM users u JOIN auth_users a ON a.id = u.identity_subject WHERE u.status = 'active' AND a.emailVerified = 1 AND lower(trim(u.email)) = lower(trim(a.email)) AND a.id = 'auth-a'").fetchone()
+assert mapped == ("auth-principal-a",)
 db.execute("INSERT INTO auth_sessions (id,expiresAt,token,createdAt,updatedAt,userId) VALUES ('session-a','2027-01-01','token-a','2026-12-21','2026-12-21','auth-a')")
 db.execute("INSERT INTO auth_accounts (id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES ('account-a','auth-a','credential','auth-a','hashed-password','2026-12-21','2026-12-21')")
 db.execute("INSERT INTO auth_verifications (id,identifier,value,expiresAt,createdAt,updatedAt) VALUES ('verify-a','a@example.test','hashed-token','2027-01-01','2026-12-21','2026-12-21')")
