@@ -147,11 +147,17 @@ export async function deleteMedia(request, env, identity, tenantId, websiteId, a
     }
   }
 
-  try {
-    await env.MEDIA.delete(row.storage_key);
-  } catch {
-    // The soft-deleted row is retained so a retry can safely finish object cleanup.
-    return safeError(503, "MEDIA_CLEANUP_PENDING", "The image has been removed from the library. Storage cleanup will be retried.");
+  const releaseReference = await env.DB.prepare(
+    "SELECT 1 AS retained FROM website_release_assets WHERE tenant_id = ? AND website_id = ? AND asset_id = ? LIMIT 1"
+  ).bind(tenantId, websiteId, assetId).first();
+  if (!releaseReference) {
+    try {
+      await env.MEDIA.delete(row.storage_key);
+    } catch {
+      // The soft-deleted row is retained so a retry can safely finish object cleanup.
+      return safeError(503, "MEDIA_CLEANUP_PENDING", "The image has been removed from the library. Storage cleanup will be retried.");
+    }
   }
-  return json({ deleted: true, id: assetId });
+  // Release-referenced objects remain in private storage for live pages and rollback.
+  return json({ deleted: true, id: assetId, retainedForPublishedReleases: Boolean(releaseReference) });
 }
