@@ -1,4 +1,4 @@
-import { json, errorResponse } from "./http.js";
+import { json, errorResponse, secureResponse } from "./http.js";
 import { requireIdentity } from "./identity.js";
 import { createAuth } from "./auth.js";
 import { getMembership, canEdit, isPlatformOperator } from "./access.js";
@@ -45,7 +45,7 @@ export default {
 
       // Static dashboard assets are public; all customer data APIs remain protected.
       if (!url.pathname.startsWith("/api/") && env.ASSETS) {
-        return env.ASSETS.fetch(request);
+        return secureResponse(await env.ASSETS.fetch(request), request);
       }
 
       const auth = env.AUTH || createAuth(env, ctx);
@@ -61,7 +61,7 @@ export default {
             return errorResponse(404, "NOT_FOUND", "Route not found.");
           }
         }
-        return auth.handler(request);
+        return secureResponse(await auth.handler(request), request);
       }
 
       const identity = await requireIdentity(request, env, auth);
