@@ -7,7 +7,7 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains", "website_releases"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains", "website_releases", "website_release_assets"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
@@ -64,6 +64,20 @@ try:
     raise AssertionError("A website was allowed to point at another tenant's release")
 except sqlite3.IntegrityError:
     pass
+release_asset_cols = {row[1] for row in db.execute("PRAGMA table_info(website_release_assets)")}
+assert {"tenant_id", "website_id", "release_id", "asset_id", "storage_key", "mime_type", "byte_size"} <= release_asset_cols
+db.execute("INSERT INTO website_release_assets (id,tenant_id,website_id,release_id,asset_id,storage_key,mime_type,byte_size) VALUES ('release-asset-a','tenant-a','site-a','release-a','media-a','tenant/tenant-a/website/site-a/random-a','image/png',1024)")
+try:
+    db.execute("UPDATE website_release_assets SET storage_key='changed' WHERE id='release-asset-a'")
+    raise AssertionError("A release media manifest was mutable")
+except sqlite3.IntegrityError:
+    pass
+try:
+    db.execute("DELETE FROM website_release_assets WHERE id='release-asset-a'")
+    raise AssertionError("A release media manifest was deletable")
+except sqlite3.IntegrityError:
+    pass
+
 try:
     db.execute("UPDATE website_releases SET snapshot_json='{\"changed\":true}' WHERE id='release-a'")
     raise AssertionError("Release snapshot was mutable")
