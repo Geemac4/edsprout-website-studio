@@ -56,6 +56,8 @@ function showEmptyWebsites() {
 }
 
 function closeEditor() {
+  const domainInstructions = document.getElementById("domain-instructions");
+  if (domainInstructions) { domainInstructions.hidden = true; domainInstructions.replaceChildren(); }
   if (editor) editor.hidden = true;
   if (websiteList) websiteList.hidden = false;
   activeWebsite = null;
@@ -278,6 +280,8 @@ async function openWebsite(workspace, website) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || "The website could not be opened.");
     activeWebsite = { workspace, website };
+    const previousDomainInstructions = document.getElementById("domain-instructions");
+    if (previousDomainInstructions) { previousDomainInstructions.hidden = true; previousDomainInstructions.replaceChildren(); }
     activeVersion = data.website.content_version;
     activeContent = (data.content ?? []).map(item => ({
       key: item.content_key,
