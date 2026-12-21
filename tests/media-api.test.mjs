@@ -129,3 +129,27 @@ test("removing a library image retains its object when a saved release reference
   assert.equal(body.retainedForPublishedReleases, true);
   assert.equal(f.objects.has(key), true);
 });
+
+
+test("rejects oversized multipart request bodies before parsing the form", async () => {
+  const f = fixture();
+  const oversizedBody = new Uint8Array(5 * 1024 * 1024 + 128 * 1024 + 1);
+  const request = new Request("https://studio.example/api/upload", {
+    method: "POST",
+    headers: { "content-type": "multipart/form-data; boundary=not-really-a-boundary" },
+    body: oversizedBody
+  });
+  const response = await uploadMedia(request, f.env, identity, tenantId, websiteId);
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error.code, "MEDIA_TOO_LARGE");
+  assert.equal(f.objects.size, 0);
+});
+
+test("rejects a single image larger than five megabytes", async () => {
+  const f = fixture();
+  const oversizedImage = new Uint8Array(5 * 1024 * 1024 + 1);
+  const response = await uploadMedia(uploadRequest(oversizedImage), f.env, identity, tenantId, websiteId);
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error.code, "INVALID_MEDIA_SIZE");
+  assert.equal(f.objects.size, 0);
+});
