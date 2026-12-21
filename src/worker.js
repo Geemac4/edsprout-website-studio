@@ -13,6 +13,14 @@ import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnveri
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
+function isPlatformHost(url, env) {
+  try {
+    return new URL(env.APP_BASE_URL).host.toLowerCase() === url.host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     try {
@@ -27,6 +35,11 @@ export default {
       if (request.method === "GET" && env.DB) {
         const publicSite = await servePublicWebsite(request, env);
         if (publicSite) return publicSite;
+      }
+      // Unknown customer hostnames must never fall through to the platform dashboard or API.
+      // Public release media is handled above; public website requests are handled by servePublicWebsite.
+      if (env.DB && !isPlatformHost(url, env)) {
+        return errorResponse(404, "SITE_NOT_FOUND", "Website not found.");
       }
 
       // Static dashboard assets are public; all customer data APIs remain protected.
