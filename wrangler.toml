@@ -1,18 +1,34 @@
 name = "edsprout-website-studio-api"
 main = "src/worker.js"
 compatibility_date = "2026-12-21"
+compatibility_flags = ["nodejs_compat"]
 
-# Add real resource IDs only after the EdSprout Cloudflare account is connected.
+# Do not deploy until the real resource IDs and variables have been supplied.
+# Cloudflare account setup is intentionally deferred until the owner approves it.
 [[d1_databases]]
 binding = "DB"
 database_name = "edsprout-studio"
 database_id = "REPLACE_AFTER_PROVISIONING"
 migrations_dir = "migrations"
 
-# Better Auth will run inside this Worker and use DB directly. No separate
-# IDENTITY service binding is part of the selected architecture.
-# Authentication remains fail-closed until Better Auth is integrated.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "REPLACE_AFTER_PROVISIONING"
+
+# Set these as Worker variables after the EdSprout zone and sender are ready.
+# APP_BASE_URL = "https://studio.your-owned-domain"
+# MAIL_FROM = "EdSprout <no-reply@your-verified-sender-domain>"
+# CLOUDFLARE_ZONE_ID = "your-32-character-zone-id"
+# CLOUDFLARE_SAAS_TARGET = "customers.your-owned-domain"
+
+# Store these with wrangler secret put, never in this file:
+# BETTER_AUTH_SECRET
+# RESEND_API_KEY
+# CLOUDFLARE_API_TOKEN
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
+
+[observability]
+enabled = true
