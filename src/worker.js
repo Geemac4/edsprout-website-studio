@@ -85,7 +85,8 @@ export default {
             auth,
             body,
             identity.userId,
-            env.APP_BASE_URL
+            env.APP_BASE_URL,
+            request.headers
           );
           if (result.status >= 400) {
             return errorResponse(result.status, result.body.error, result.body.message);
