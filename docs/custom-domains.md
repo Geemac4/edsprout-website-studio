@@ -18,7 +18,7 @@ Official Cloudflare references:
 
 ## EdSprout-provided website addresses
 
-Clients who do not own a domain can use an address hosted under an EdSprout-owned base domain. Each website receives one chosen label, for example `client-name.sites.example.com`. The actual base domain is selected by EdSprout and is not hard-coded in the application.
+Clients who do not own a domain can use an address hosted under an EdSprout-owned base domain. Each website receives one chosen label, for example `client-name.example.com`. The actual base domain is selected by EdSprout and is not hard-coded in the application.
 
 The platform-side registry and editor are implemented:
 - Migration `0014_website_subdomains.sql` stores one subdomain per website and enforces a globally unique hostname.
