@@ -43,7 +43,7 @@ Official Cloudflare references:
 
 ## DNS and apex-domain caveat
 
-The easiest setup for most owners is a `www` subdomain CNAME pointing to the EdSprout SaaS target. The root/apex domain (for example, `example.com` without `www`) depends on the DNS provider's ALIAS/ANAME or CNAME-flattening support. Cloudflare documents a separate Enterprise add-on for its own apex proxying feature, so EdSprout must not promise that every DNS provider can point an apex domain in exactly the same way. We can guide each owner to redirect the root domain to `www` where appropriate.
+The supported first setup is a `www` subdomain CNAME pointing to the EdSprout SaaS target. The current automated readiness check verifies standard CNAME answers. Root/apex domains (for example, `example.com` without `www`) may use ALIAS/ANAME or CNAME flattening, but those answers do not always expose a CNAME record for EdSprout to verify. Until apex verification is implemented and tested, guide owners to connect `www` and redirect the root domain to it. Cloudflare documents separate requirements for apex proxying.
 
 ## Current implementation status
 
