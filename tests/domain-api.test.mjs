@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   addWebsiteDomain, listWebsiteDomains, lookupTxtRecords,
-  verifyWebsiteDomain, removeUnverifiedWebsiteDomain
+  verifyWebsiteDomain, removeUnverifiedWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain
 } from "../src/domain-api.js";
 
 async function sha256(value) {
@@ -163,4 +163,110 @@ test("only unverified domains can be removed before provider cleanup exists", as
     tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-a", userId: "owner-a"
   });
   assert.equal(result.removed, true);
+});
+
+
+const cloudflareEnv = {
+  CLOUDFLARE_API_TOKEN: "test-token-that-is-long-enough",
+  CLOUDFLARE_ZONE_ID: "a".repeat(32),
+  CLOUDFLARE_SAAS_TARGET: "customers.edsprout.example"
+};
+
+test("provisions a verified domain and stores provider DNS instructions", async () => {
+  const batches = [];
+  const db = {
+    prepare(sql) {
+      return { bind(...args) {
+        return {
+          first: async () => ({
+            id: "domain-a", hostname: "www.example.com",
+            status: "pending_provider", provider_hostname_id: null
+          }),
+          sql, args
+        };
+      }};
+    },
+    batch: async statements => {
+      batches.push(statements);
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+    }
+  };
+  const result = await provisionCloudflareDomain(db, cloudflareEnv, {
+    tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-a", userId: "owner-a"
+  }, async (url, options) => {
+    if (options.method === "GET") return new Response(JSON.stringify({ success: true, result: [] }));
+    return new Response(JSON.stringify({
+      success: true,
+      result: {
+        id: "cf-host-a", hostname: "www.example.com", status: "pending",
+        custom_metadata: { edsprout_domain_id: "domain-a" },
+        ssl: { status: "pending_validation", validation_records: [{ txt_name: "_acme-challenge.www.example.com", txt_value: "certificate-value" }] },
+        ownership_verification: { type: "txt", name: "_cf-custom-hostname.www.example.com", value: "ownership-value" }
+      }
+    }));
+  });
+  assert.equal(result.domain.status, "pending_provider");
+  assert.equal(result.domain.providerValidationRecords[0].value, "certificate-value");
+  assert.equal(result.domain.providerOwnershipVerification.value, "ownership-value");
+  assert.match(batches[0][0].sql, /provider_hostname_id/);
+});
+
+test("activates a custom domain only when Cloudflare, TLS and the customer CNAME are all ready", async () => {
+  let statements;
+  const db = {
+    prepare(sql) {
+      return { bind(...args) {
+        return {
+          first: async () => ({
+            id: "domain-a", hostname: "www.example.com",
+            status: "pending_provider", provider_hostname_id: "cf-host-a"
+          }),
+          sql, args
+        };
+      }};
+    },
+    batch: async value => {
+      statements = value;
+      return value.map(() => ({ success: true, meta: { changes: 1 } }));
+    }
+  };
+  const result = await refreshCloudflareDomain(db, cloudflareEnv, {
+    tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-a", userId: "owner-a"
+  }, async url => {
+    if (String(url).includes("/custom_hostnames/")) return new Response(JSON.stringify({
+      success: true,
+      result: { id: "cf-host-a", hostname: "www.example.com", status: "active", ssl: { status: "active", validation_records: [] } }
+    }));
+    return new Response(JSON.stringify({
+      Status: 0, Answer: [{ type: 5, data: "customers.edsprout.example." }]
+    }));
+  });
+  assert.equal(result.domain.status, "active");
+  assert.equal(result.domain.ready, true);
+  assert.match(statements[0].sql, /status = \?/);
+});
+
+test("does not activate a domain while its provider certificate is still pending", async () => {
+  const db = {
+    prepare() {
+      return { bind() { return { first: async () => ({
+        id: "domain-a", hostname: "www.example.com",
+        status: "pending_provider", provider_hostname_id: "cf-host-a"
+      }) }; }};
+    },
+    batch: async statements => statements.map(() => ({ success: true, meta: { changes: 1 } }))
+  };
+  const result = await refreshCloudflareDomain(db, cloudflareEnv, {
+    tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-a", userId: "owner-a"
+  }, async url => {
+    if (String(url).includes("/custom_hostnames/")) return new Response(JSON.stringify({
+      success: true,
+      result: { id: "cf-host-a", hostname: "www.example.com", status: "active", ssl: { status: "pending_validation", validation_records: [] } }
+    }));
+    return new Response(JSON.stringify({
+      Status: 0, Answer: [{ type: 5, data: "customers.edsprout.example." }]
+    }));
+  });
+  assert.equal(result.domain.status, "pending_provider");
+  assert.equal(result.domain.ready, false);
 });
