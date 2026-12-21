@@ -22,3 +22,17 @@
 .media-delete{padding:7px 2px}
 @media(max-width:900px){.media-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.media-card img,.media-image-unavailable{height:115px}.media-upload-panel{align-items:flex-start;flex-direction:column}.media-upload-panel .primary-button{width:100%;margin:0}}
+
+.login-panel{display:grid;grid-template-columns:1fr minmax(260px,380px);gap:22px;align-items:start;margin:20px 0;padding:24px;background:#fff;border:1px solid #e4ebe4;border-radius:14px;box-shadow:0 8px 24px rgba(22,58,43,.05)}
+.login-panel h2{margin:5px 0 8px;color:#193e32;font-size:22px}
+.login-panel>div>p:last-child{max-width:440px;color:#718078;font-size:12px;line-height:1.6}
+.login-panel form{display:grid;gap:12px}
+.login-panel label{display:grid;gap:6px;font-size:11px;font-weight:700;color:#385344}
+.login-panel input{width:100%;min-height:42px;padding:10px 12px;border:1px solid #d9e2da;border-radius:8px;background:#fff;color:#243b30;font:inherit;font-size:13px}
+.login-panel input:focus{outline:2px solid #c99a45;outline-offset:1px}
+.login-panel .primary-button{width:100%}
+.login-status{min-height:16px;margin:0;color:#9a5b24;font-size:11px;line-height:1.5}
+.login-panel>.field-hint{grid-column:1/-1;margin:0}
+.text-button{border:0;background:transparent;color:#315b49;font:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:8px}
+.text-button[hidden]{display:none}
+@media(max-width:700px){.login-panel{grid-template-columns:1fr;padding:18px}.login-panel h2{font-size:19px}}
