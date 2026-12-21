@@ -27,6 +27,8 @@ The platform-side registry and editor are implemented:
 - Reserved labels such as `www`, `api`, `admin` and `studio` cannot be assigned.
 - Public website resolution uses the same tenant/site/release checks for both hostname types.
 
+Use the owned zone's root domain as the base, such as `edsprout.com`, so each client receives one first-level hostname such as `client-name.edsprout.com`. Do not use a nested base such as `sites.edsprout.com`, which would require separate wildcard certificate coverage. The platform also reserves its own dashboard, SaaS target and infrastructure hostnames from client custom-domain claims.
+
 The address editor stays hidden until both Worker variables are configured:
 - `PLATFORM_SUBDOMAIN_BASE`: the EdSprout-owned base domain for client addresses.
 - `PLATFORM_SUBDOMAIN_READY=true`: set only after wildcard DNS and TLS routing have been configured and tested.
