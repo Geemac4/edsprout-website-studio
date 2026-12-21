@@ -297,3 +297,69 @@ test("only workspace owners and admins can activate website releases", async () 
   assert.equal(body.activated, true);
   assert.equal(body.public, false);
 });
+
+
+function domainRouteEnv(role = "owner") {
+  let inserted = false;
+  return {
+    AUTH: { api: { getSession: async () => ({
+      user: { id: "auth-client-1", email: "client@example.test", emailVerified: true }
+    }) } },
+    DB: {
+      prepare(sql) {
+        return { bind(...args) {
+          return {
+            first: async () => {
+              if (sql.includes("SELECT id, email FROM users")) return { id: "client-1", email: "client@example.test" };
+              if (sql.includes("SELECT m.role")) return { role };
+              if (sql.includes("SELECT id FROM websites")) return { id: "site-1" };
+              if (sql.includes("COUNT(*) AS total")) return { total: 0 };
+              return null;
+            },
+            all: async () => ({ results: inserted ? [{
+              id: "domain-1", hostname: "www.example.com", status: "pending_verification",
+              certificate_status: "pending", is_primary: 0, created_at: "2026-12-21T00:00:00.000Z",
+              verified_at: null, activated_at: null
+            }] : [] })
+          };
+        }};
+      },
+      batch: async statements => {
+        inserted = true;
+        return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+      }
+    }
+  };
+}
+
+test("workspace members can view only their website domain list", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/domains"),
+    domainRouteEnv("viewer")
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).domains, []);
+});
+
+test("only owners and admins can reserve a custom domain", async () => {
+  const denied = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/domains", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hostname: "www.example.com" })
+    }),
+    domainRouteEnv("editor")
+  );
+  assert.equal(denied.status, 403);
+
+  const allowed = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/domains", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hostname: "www.example.com" })
+    }),
+    domainRouteEnv("owner")
+  );
+  assert.equal(allowed.status, 201);
+  const body = await allowed.json();
+  assert.equal(body.domain.hostname, "www.example.com");
+  assert.match(body.dnsRecord.value, /^edsprout-domain-verification=[a-f0-9]{64}$/);
+});
