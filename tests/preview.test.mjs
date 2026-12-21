@@ -48,3 +48,42 @@ test("shows mission and vision and builds private same-origin media links", () =
   assert.match(html, /media\/product-image/);
   assert.match(html, /img-src 'self'/);
 });
+
+
+test("renders section navigation and safe contact actions", () => {
+  const html = renderWebsitePreview({ name: "Example" }, [
+    { content_key: "site", content_json: JSON.stringify({
+      businessName: "Example", about: "About our business", phone: "+234 803 660 1204",
+      whatsapp: "2348036601204", email: "hello@example.com", address: "Oba, Anambra",
+      openingHours: "Mon-Sat", socialLinks: {
+        instagram: "https://instagram.com/example", facebook: "https://facebook.com/example"
+      }
+    }) },
+    { content_key: "products", content_json: JSON.stringify([{ id: "p1", name: "Service", visible: true }]) }
+  ]);
+  assert.match(html, /href="#about"/);
+  assert.match(html, /href="#offerings"/);
+  assert.match(html, /href="#contact"/);
+  assert.match(html, /href="tel:\\+2348036601204"/);
+  assert.match(html, /href="mailto:hello@example.com"/);
+  assert.match(html, /https:\\/\\/wa.me\\/2348036601204/);
+  assert.match(html, /https:\\/\\/instagram.com\\/example/);
+  assert.match(html, /rel="noopener noreferrer"/);
+});
+
+test("rejects unsafe social URL schemes and malformed contact links", () => {
+  const html = renderWebsitePreview({ name: "Example" }, [
+    { content_key: "site", content_json: JSON.stringify({
+      phone: "call me <script>", email: "not-an-email", whatsapp: "no number",
+      socialLinks: {
+        instagram: "javascript:alert(1)", facebook: "data:text/html,hello",
+        youtube: "https://youtube.com/@example"
+      }
+    }) }
+  ]);
+  assert.doesNotMatch(html, /href="tel:/);
+  assert.doesNotMatch(html, /href="mailto:/);
+  assert.doesNotMatch(html, /wa.me/);
+  assert.doesNotMatch(html, /javascript:|data:text\/html/);
+  assert.match(html, /https:\\/\\/youtube.com\\/@example/);
+});
