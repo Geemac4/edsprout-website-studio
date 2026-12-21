@@ -24,6 +24,8 @@ Do not begin live staging tests until each item is confirmed.
 - [ ] EdSprout-provided subdomain wildcard DNS, Worker route and TLS have been configured and verified before enabling the subdomain feature flag.
 - [ ] Cloudflare edge rate limits are configured for authentication and expensive API routes.
 - [ ] D1 and R2 backup/recovery approach is documented.
+- [ ] D1 Time Travel support and retention are confirmed for the actual staging database.
+- [ ] An independent private R2 backup copy and inventory process are configured.
 - [ ] CI is green on the exact commit intended for staging.
 
 If any entry condition is missing, stop and resolve it before onboarding a tester.
@@ -156,7 +158,11 @@ Do not proceed if any cross-tenant access is possible.
 - [ ] HTTPS responses include HSTS.
 - [ ] Rate-limit rules block abusive bursts without disrupting normal editing and uploads.
 - [ ] R2 remains private; there is no unintended public bucket endpoint.
-- [ ] D1 backup can be identified and recovery steps are documented.
+- [ ] D1 Time Travel restore is rehearsed in staging using synthetic data.
+- [ ] R2 backup copy is verified and a sample media object is restored in staging.
+- [ ] D1 and R2 recovery are tested together for release-referenced media.
+- [ ] Backup access is separate from normal Worker write/delete permissions.
+- [ ] Recovery steps, measured duration and recovery gaps are recorded.
 - [ ] A staging rollback/redeploy procedure is documented and rehearsed.
 - [ ] Monitoring and alerting can identify Worker errors, failed email delivery and storage/provider failures.
 
