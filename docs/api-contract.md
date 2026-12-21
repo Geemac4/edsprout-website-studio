@@ -26,7 +26,7 @@ These endpoints require an active record in `platform_operators`. Client workspa
 - GET /api/platform/workspaces: returns workspace summaries with website and member counts.
 - POST /api/platform/clients: creates a Better Auth login, links it to an EdSprout user principal, creates the client's workspace, owner membership, first draft website and audit event, then requests an email-verification message.
   - Body: { "displayName": "Client Name", "email": "owner@example.com", "workspaceName": "Client Workspace", "workspaceSlug": "client-workspace", "websiteName": "Main Website", "websiteSlug": "main-website" }
-  - Public registration remains disabled. Only an active platform operator can call this route.
+  - Public registration remains disabled. Only an active platform operator can call this route; the operator's authenticated Better Auth session is forwarded to the restricted account-creation API.
   - The generated initial credential is never returned. The client must verify their email, then use Forgot password to set a private password.
   - The Better Auth identity is created before the EdSprout D1 batch. If the batch fails, the response is 503 CLIENT_RECORDS_PENDING; a retry reuses the unlinked auth identity and completes the EdSprout records.
   - Returns 201 with the client, workspace, draft website and whether the verification-email request was accepted.
