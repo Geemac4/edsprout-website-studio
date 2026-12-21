@@ -128,7 +128,7 @@ test("domain listing never returns verification hashes or TXT tokens", async () 
 test("only unverified domains can be removed before provider cleanup exists", async () => {
   const db = {
     prepare() {
-      return { bind() { return { }; };
+      return { bind() { return {}; } };
     },
     batch: async statements => statements.map(() => ({ success: true, meta: { changes: 1 } }))
   };
