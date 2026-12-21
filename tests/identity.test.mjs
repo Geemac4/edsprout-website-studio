@@ -2,17 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { requireIdentity } from "../src/identity.js";
 
-function makeEnv(identityData, account = { id: "eds-user-1", email: "person@example.test" }, status = 200) {
+function makeAuth(user, shouldThrow = false) {
   return {
-    IDENTITY: {
-      fetch: async () => new Response(
-        identityData === null ? "not-json" : JSON.stringify(identityData),
-        { status }
-      )
-    },
+    api: {
+      async getSession({ headers }) {
+        assert.equal(headers.get("cookie"), "session=private");
+        if (shouldThrow) throw new Error("provider detail must not escape");
+        return user ? { user } : null;
+      }
+    }
+  };
+}
+
+function makeEnv(account = { id: "eds-user-1", email: "person@example.test" }) {
+  return {
     DB: {
       prepare(sql) {
         assert.match(sql, /identity_subject = \?/);
+        assert.match(sql, /status = 'active'/);
         return {
           bind(subject, email) {
             assert.equal(subject, "auth-subject-1");
@@ -25,67 +32,79 @@ function makeEnv(identityData, account = { id: "eds-user-1", email: "person@exam
   };
 }
 
-test("missing identity integration fails closed", async () => {
+const request = () => new Request("https://example.test/api/me", {
+  headers: { cookie: "session=private" }
+});
+
+test("missing Better Auth instance fails closed", async () => {
   await assert.rejects(
-    () => requireIdentity(new Request("https://example.test/api/me"), {}),
+    () => requireIdentity(request(), makeEnv(), null),
     error => error.status === 503 && error.code === "AUTH_NOT_CONFIGURED"
   );
 });
 
 test("missing EdSprout account directory fails closed", async () => {
-  const env = { IDENTITY: { fetch: async () => new Response("{}") } };
   await assert.rejects(
-    () => requireIdentity(new Request("https://example.test/api/me"), env),
+    () => requireIdentity(request(), {}, makeAuth({
+      id: "auth-subject-1", email: "person@example.test", emailVerified: true
+    })),
     error => error.status === 503 && error.code === "IDENTITY_STORE_NOT_CONFIGURED"
   );
 });
 
-test("rejects invalid identity-provider response", async () => {
-  const env = makeEnv({ email: "person@example.test" });
+test("session validation errors become a safe authentication failure", async () => {
   await assert.rejects(
-    () => requireIdentity(new Request("https://example.test/api/me"), env),
-    error => error.status === 401 && error.code === "INVALID_IDENTITY"
+    () => requireIdentity(request(), makeEnv(), makeAuth(null, true)),
+    error => error.status === 401 && error.code === "INVALID_SESSION" &&
+      !error.message.includes("provider detail")
   );
 });
 
-test("requires verified email", async () => {
-  const env = makeEnv({ userId: "auth-subject-1", email: "person@example.test", emailVerified: false });
+test("missing or malformed session is unauthenticated", async () => {
   await assert.rejects(
-    () => requireIdentity(new Request("https://example.test/api/me"), env),
+    () => requireIdentity(request(), makeEnv(), makeAuth(null)),
+    error => error.status === 401 && error.code === "UNAUTHENTICATED"
+  );
+  await assert.rejects(
+    () => requireIdentity(request(), makeEnv(), makeAuth({ id: "", email: "person@example.test" })),
+    error => error.status === 401 && error.code === "UNAUTHENTICATED"
+  );
+});
+
+test("requires verified email from the server-validated session", async () => {
+  await assert.rejects(
+    () => requireIdentity(request(), makeEnv(), makeAuth({
+      id: "auth-subject-1", email: "person@example.test", emailVerified: false
+    })),
     error => error.status === 403 && error.code === "EMAIL_NOT_VERIFIED"
   );
 });
 
 test("rejects verified identities not provisioned by EdSprout", async () => {
-  const env = makeEnv(
-    { userId: "auth-subject-1", email: "person@example.test", emailVerified: true },
-    null
-  );
   await assert.rejects(
-    () => requireIdentity(new Request("https://example.test/api/me"), env),
+    () => requireIdentity(request(), makeEnv(null), makeAuth({
+      id: "auth-subject-1", email: "person@example.test", emailVerified: true
+    })),
     error => error.status === 403 && error.code === "ACCOUNT_NOT_PROVISIONED"
   );
 });
 
-test("maps verified auth subject to the internal EdSprout user ID", async () => {
-  const env = makeEnv({
-    userId: "auth-subject-1",
-    email: " PERSON@EXAMPLE.TEST ",
-    emailVerified: true
-  });
+test("maps Better Auth subject to the internal EdSprout user ID", async () => {
   assert.deepEqual(
-    await requireIdentity(new Request("https://example.test/api/me"), env),
+    await requireIdentity(request(), makeEnv(), makeAuth({
+      id: "auth-subject-1",
+      email: " PERSON@EXAMPLE.TEST ",
+      emailVerified: true
+    })),
     { userId: "eds-user-1", email: "person@example.test", emailVerified: true }
   );
 });
 
 test("rejects inactive or email-mismatched accounts returned as absent", async () => {
-  const env = makeEnv(
-    { userId: "auth-subject-1", email: "person@example.test", emailVerified: true },
-    null
-  );
   await assert.rejects(
-    () => requireIdentity(new Request("https://example.test/api/me"), env),
+    () => requireIdentity(request(), makeEnv(null), makeAuth({
+      id: "auth-subject-1", email: "person@example.test", emailVerified: true
+    })),
     error => error.status === 403 && error.code === "ACCOUNT_NOT_PROVISIONED"
   );
 });
