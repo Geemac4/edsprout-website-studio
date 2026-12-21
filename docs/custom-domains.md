@@ -16,6 +16,23 @@ Official Cloudflare references:
 - https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/start/getting-started/
 - https://developers.cloudflare.com/cloudflare-for-platforms/workers-for-platforms/configuration/hostname-routing/
 
+## EdSprout-provided website addresses
+
+Clients who do not own a domain can use an address hosted under an EdSprout-owned base domain. Each website receives one chosen label, for example `client-name.sites.example.com`. The actual base domain is selected by EdSprout and is not hard-coded in the application.
+
+The platform-side registry and editor are implemented:
+- Migration `0014_website_subdomains.sql` stores one subdomain per website and enforces a globally unique hostname.
+- Database triggers prevent a customer-owned custom domain and an EdSprout-provided subdomain from claiming the same hostname.
+- Workspace members can view the assigned address; only owners/admins can create, change or remove it.
+- Reserved labels such as `www`, `api`, `admin` and `studio` cannot be assigned.
+- Public website resolution uses the same tenant/site/release checks for both hostname types.
+
+The address editor stays hidden until both Worker variables are configured:
+- `PLATFORM_SUBDOMAIN_BASE`: the EdSprout-owned base domain for client addresses.
+- `PLATFORM_SUBDOMAIN_READY=true`: set only after wildcard DNS and TLS routing have been configured and tested.
+
+No base domain has been selected or connected yet. Do not set the readiness flag or expose the address editor before the wildcard host is actually ready. This feature does not require creating a separate hosting project for each client.
+
 ## Domain connection journey
 
 1. A workspace owner or authorized administrator enters a domain name in the website settings.
@@ -53,7 +70,7 @@ The hostname dispatch path is now implemented in the shared Worker: an incoming 
 
 The dashboard now allows workspace owners and admins to reserve a custom hostname, receive a one-time DNS TXT challenge, and check ownership through a DNS-over-HTTPS lookup. Challenges expire after seven days; only their SHA-256 hashes are stored. A pending challenge can be cancelled and the hostname released. A successfully verified hostname moves to `pending_provider`, not `active`.
 
-The Cloudflare provisioning and certificate-status refresh routes are implemented and tested, but deliberately dormant because the live Cloudflare zone, token, D1 and R2 resources are not configured. The dashboard exposes provider setup only when its required settings validate. Provider-hostname cleanup is now implemented as a retryable, fail-closed operation. EdSprout first disables public routing and marks removal pending, then deletes the Cloudflare custom hostname and its issued certificate, and finally releases the reserved hostname in D1. If Cloudflare is unavailable, the hostname remains reserved and offline until cleanup can be retried. Still outstanding: actual account setup and deployment, an EdSprout-provided subdomain flow, and deployed end-to-end tests. A verified domain cannot serve a website until Cloudflare reports hostname and certificate status as active and the customer CNAME points to the SaaS target. Do not connect Cloudflare until the staging deployment checklist is ready.
+The Cloudflare provisioning and certificate-status refresh routes are implemented and tested, but deliberately dormant because the live Cloudflare zone, token, D1 and R2 resources are not configured. The dashboard exposes provider setup only when its required settings validate. Provider-hostname cleanup is now implemented as a retryable, fail-closed operation. EdSprout first disables public routing and marks removal pending, then deletes the Cloudflare custom hostname and its issued certificate, and finally releases the reserved hostname in D1. If Cloudflare is unavailable, the hostname remains reserved and offline until cleanup can be retried. Still outstanding: actual account setup and deployment, activation of the EdSprout wildcard base domain, and deployed end-to-end tests. A verified domain cannot serve a website until Cloudflare reports hostname and certificate status as active and the customer CNAME points to the SaaS target. Do not connect Cloudflare until the staging deployment checklist is ready.
 
 
 ## Domain dashboard API
