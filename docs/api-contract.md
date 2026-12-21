@@ -54,8 +54,14 @@ These endpoints require an active record in `platform_operators`. Client workspa
 - POST /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}/refresh: owner/admin; refreshes provider hostname and certificate state, then activates the domain only when both provider states are active and the CNAME points to the configured SaaS target.
 - DELETE /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}: owner/admin; removes a pending DNS challenge, or starts fail-closed provider cleanup for a connected hostname. Public routing is disabled before Cloudflare deletes the custom hostname and issued certificate. If provider cleanup is unavailable, the hostname remains reserved and offline until the owner retries.
 
+## EdSprout-provided website addresses
+- GET /api/workspaces/{tenantId}/websites/{websiteId}/subdomain: any active workspace member can view the address and whether EdSprout wildcard hosting is enabled.
+- POST /api/workspaces/{tenantId}/websites/{websiteId}/subdomain: owner/admin; reserves or changes the website's single EdSprout-provided hostname. The server validates the label, enforces tenant membership and relies on database uniqueness triggers to prevent collisions with custom domains.
+- DELETE /api/workspaces/{tenantId}/websites/{websiteId}/subdomain: owner/admin; removes the mapping and writes an audit event.
+- These routes remain unavailable for writes until PLATFORM_SUBDOMAIN_BASE is set and PLATFORM_SUBDOMAIN_READY=true. The readiness flag must not be enabled until wildcard DNS and TLS are configured and tested.
+
 ## Public website delivery
-- GET requests for an active, certificate-ready custom hostname resolve to that website's active immutable release.
+- GET requests for an active, certificate-ready custom hostname or active EdSprout-provided subdomain resolve to that website's active immutable release.
 - /__edsprout/media/{releaseId}/{assetId} serves only assets included in the current or a previously published release manifest. The R2 bucket remains private.
 - Unknown or inactive hostnames do not fall through to another client's website.
 - Cloudflare resources and provider secrets are not configured in the current environment. These routes are implemented but cannot provision or serve a real client domain until the platform infrastructure is configured and tested.
