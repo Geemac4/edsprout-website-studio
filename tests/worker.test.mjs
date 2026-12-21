@@ -38,6 +38,7 @@ test("Better Auth routes fail closed until D1 and server secrets are configured"
 
 function authenticatedMediaEnv() {
   return {
+    APP_BASE_URL: "https://studio.example",
     AUTH: {
       api: {
         getSession: async () => ({
@@ -93,6 +94,7 @@ test("media upload route fails closed until private R2 storage is bound", async 
 function platformAdminGateEnv(isOperator) {
   let adminHandlerCalled = false;
   const env = {
+    APP_BASE_URL: "https://studio.example",
     AUTH: {
       api: {
         getSession: async () => ({
@@ -185,6 +187,7 @@ function releaseRouteEnv(role = "owner") {
     { content_key: "site", content_json: JSON.stringify({ businessName: "Example Business" }) }
   ];
   const env = {
+    APP_BASE_URL: "https://studio.example",
     AUTH: { api: { getSession: async () => ({
       user: { id: "auth-client-1", email: "client@example.test", emailVerified: true }
     }) } },
@@ -255,6 +258,7 @@ test("editors and owners can prepare a numbered release but it remains private",
 
 function activationRouteEnv(role = "owner") {
   return {
+    APP_BASE_URL: "https://studio.example",
     AUTH: { api: { getSession: async () => ({
       user: { id: "auth-client-1", email: "client@example.test", emailVerified: true }
     }) } },
@@ -302,6 +306,7 @@ test("only workspace owners and admins can activate website releases", async () 
 function domainRouteEnv(role = "owner") {
   let inserted = false;
   return {
+    APP_BASE_URL: "https://studio.example",
     AUTH: { api: { getSession: async () => ({
       user: { id: "auth-client-1", email: "client@example.test", emailVerified: true }
     }) } },
