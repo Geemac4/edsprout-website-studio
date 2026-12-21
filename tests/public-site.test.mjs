@@ -65,3 +65,11 @@ test("serves media only from releases that were published for the active website
   assert.equal(response.headers.get("content-type"), "image/png");
   assert.ok(env.queries.some(sql => sql.includes("r.status IN")));
 });
+
+
+test("public hostname lookup excludes domains whose provider removal has started", async () => {
+  const env = publicSiteEnv();
+  await servePublicWebsite(new Request("https://www.example.test/"), env);
+  const query = env.queries.find(sql => sql.includes("FROM custom_domains"));
+  assert.match(query, /removal_requested_at IS NULL/);
+});
