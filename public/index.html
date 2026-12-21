@@ -75,6 +75,25 @@
       </section>
 
       <section class="section-head" id="websites"><div><p class="eyebrow">WORKSPACE OVERVIEW</p><h2>Your websites</h2></div><span class="muted">Client workspace preview</span></section>
+      <section class="editor-panel platform-onboarding" id="platform-onboarding" hidden aria-labelledby="platform-onboarding-title">
+        <div class="editor-heading">
+          <div><p class="eyebrow">EDSPROUT ADMINISTRATION</p><h2 id="platform-onboarding-title">Create a client workspace</h2><p>Set up the client's secure login, workspace and first draft website.</p></div>
+        </div>
+        <form id="client-onboarding-form">
+          <div class="form-grid">
+            <label>Client's full name<input name="displayName" maxlength="120" required autocomplete="name"></label>
+            <label>Client email address<input name="email" type="email" maxlength="254" required autocomplete="email"></label>
+            <label>Workspace / business name<input name="workspaceName" maxlength="120" required></label>
+            <label>Workspace address<input name="workspaceSlug" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" required placeholder="business-name"></label>
+            <label>First website name<input name="websiteName" maxlength="120" required></label>
+            <label>Website address<input name="websiteSlug" maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" required placeholder="main-website"></label>
+          </div>
+          <p class="field-hint">The client receives an email verification link. After verifying, they can use Forgot password to choose their own password. Their website starts as a private draft.</p>
+          <p class="login-status" id="client-onboarding-status" role="status" aria-live="polite"></p>
+          <button class="primary-button" id="client-onboarding-submit" type="submit">Create client workspace</button>
+        </form>
+      </section>
+
       <div class="empty-card" id="website-list">
         <div class="empty-illustration"><span class="browser-top"><i></i><i></i><i></i></span><span class="browser-body"><b></b><i></i><i></i><em></em></span></div>
         <h3>Your websites will appear here</h3>
