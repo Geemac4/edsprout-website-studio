@@ -23,7 +23,7 @@ export async function requireIdentity(request, env, auth) {
   try {
     session = await auth.api.getSession({ headers: request.headers });
   } catch {
-    throw fail(401, "INVALID_SESSION", "The authentication session could not be validated.");
+    throw fail(503, "AUTH_SESSION_UNAVAILABLE", "The authentication session service is temporarily unavailable.");
   }
 
   const authUser = session?.user;
@@ -37,9 +37,14 @@ export async function requireIdentity(request, env, auth) {
 
   // Better Auth owns the login identity. EdSprout's users table remains the
   // application principal used by tenant memberships and audit records.
-  const account = await env.DB.prepare(
-    "SELECT id, email FROM users WHERE identity_subject = ? AND status = 'active' AND lower(trim(email)) = ?"
-  ).bind(authUser.id, normalizeEmail(authUser.email)).first();
+  let account;
+  try {
+    account = await env.DB.prepare(
+      "SELECT id, email FROM users WHERE identity_subject = ? AND status = 'active' AND lower(trim(email)) = ?"
+    ).bind(authUser.id, normalizeEmail(authUser.email)).first();
+  } catch {
+    throw fail(503, "IDENTITY_STORE_UNAVAILABLE", "The EdSprout account directory is temporarily unavailable.");
+  }
 
   if (!account) {
     throw fail(403, "ACCOUNT_NOT_PROVISIONED", "This verified account has not been provisioned by EdSprout.");
