@@ -9,8 +9,8 @@ export const ALLOWED_IMAGE_TYPES = new Set([
 export function sanitizeOriginalName(value) {
   if (typeof value !== "string") return "image";
   const name = value.normalize("NFKC").split(/[\\/]/).pop()
-    .replace(/[\\u0000-\\u001f\\u007f]/g, "")
-    .replace(/[^\\p{L}\\p{N}._ -]/gu, "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[^\p{L}\p{N}._ -]/gu, "")
     .trim().slice(0, 120);
   return name || "image";
 }
