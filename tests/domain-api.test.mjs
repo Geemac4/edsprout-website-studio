@@ -60,6 +60,16 @@ test("parses TXT answers returned by the DNS-over-HTTPS resolver", async () => {
   assert.deepEqual(records, ["edsprout-domain-verification=abc123"]);
 });
 
+test("joins segmented TXT strings returned by DNS providers", async () => {
+  const records = await lookupTxtRecords("_edsprout-verify.example.com", async () =>
+    new Response(JSON.stringify({
+      Status: 0,
+      Answer: [{ type: 16, data: '"edsprout-domain-" "verification=token"' }]
+    }))
+  );
+  assert.deepEqual(records, ["edsprout-domain-verification=token"]);
+});
+
 test("verifies the exact DNS token and advances only to pending provider setup", async () => {
   const token = "b".repeat(64);
   const tokenHash = await sha256(token);
