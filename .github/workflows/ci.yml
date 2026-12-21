@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pinned dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Generate Better Auth schema with the pinned release
         run: npm run auth:generate-schema
       - name: Preserve generated dependency lockfile
