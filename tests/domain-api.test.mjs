@@ -109,6 +109,23 @@ test("does not advance when the DNS TXT value is wrong", async () => {
   assert.equal(result.response.status, 409);
 });
 
+test("expired DNS challenges cannot be verified", async () => {
+  const db = {
+    prepare() {
+      return { bind() { return { first: async () => ({
+        id: "domain-expired", hostname: "www.example.com", status: "pending_verification",
+        verification_token_hash: await sha256("e".repeat(64)),
+        verification_expires_at: new Date(Date.now() - 1000).toISOString()
+      }) }; }};
+    },
+    batch: async () => { throw new Error("expired challenge must not update"); }
+  };
+  const result = await verifyWebsiteDomain(db, {
+    tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-expired", userId: "owner-a"
+  });
+  assert.equal(result.response.status, 410);
+});
+
 test("domain listing never returns verification hashes or TXT tokens", async () => {
   const db = {
     prepare() {
