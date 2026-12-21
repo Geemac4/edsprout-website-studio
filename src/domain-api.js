@@ -1,4 +1,4 @@
-import { json, errorResponse } from "./http.js";
+import { errorResponse } from "./http.js";
 import { buildDnsVerificationRecord, normalizeHostname } from "./domain-validation.js";
 
 const MAX_DOMAINS_PER_WEBSITE = 5;
@@ -7,6 +7,13 @@ const VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 function hashToken(token) {
   return crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))
     .then(bytes => [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, "0")).join(""));
+}
+
+function constantTimeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index += 1) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return difference === 0;
 }
 
 function createToken() {
@@ -94,7 +101,7 @@ export async function verifyWebsiteDomain(db, input, fetcher = fetch) {
     return { response: errorResponse(409, "DNS_RECORD_NOT_FOUND", "The EdSprout TXT record was not found yet. Check the DNS record and try again.") };
   }
   const actualHash = await hashToken(matching.slice(expectedPrefix.length));
-  if (actualHash !== row.verification_token_hash) {
+  if (!constantTimeEqual(actualHash, row.verification_token_hash)) {
     return { response: errorResponse(409, "DNS_RECORD_MISMATCH", "A TXT record exists, but it does not match this domain's EdSprout verification token.") };
   }
 
