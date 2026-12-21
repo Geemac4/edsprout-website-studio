@@ -1,5 +1,6 @@
 import { json, errorResponse } from "./http.js";
 import { requireIdentity } from "./identity.js";
+import { createAuth } from "./auth.js";
 import { getMembership, canEdit, isPlatformOperator } from "./access.js";
 import { validateContentItems } from "./content-schema.js";
 import { listMedia, uploadMedia, getMedia, deleteMedia } from "./media-api.js";
@@ -19,7 +20,13 @@ export default {
         return env.ASSETS.fetch(request);
       }
 
-      const identity = await requireIdentity(request, env, env.AUTH);
+      const auth = env.AUTH || createAuth(env);
+      if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) {
+        if (!auth) return errorResponse(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured yet.");
+        return auth.handler(request);
+      }
+
+      const identity = await requireIdentity(request, env, auth);
       if (url.pathname === "/api/me" && request.method === "GET") {
         return json({ user: { id: identity.userId, email: identity.email } });
       }
