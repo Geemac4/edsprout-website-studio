@@ -363,3 +363,27 @@ test("only owners and admins can reserve a custom domain", async () => {
   assert.equal(body.domain.hostname, "www.example.com");
   assert.match(body.dnsRecord.value, /^edsprout-domain-verification=[a-f0-9]{64}$/);
 });
+
+
+test("unknown hostnames cannot fall through to the EdSprout dashboard assets", async () => {
+  let assetsCalled = false;
+  const env = {
+    APP_BASE_URL: "https://studio.edsprout.example",
+    DB: { prepare() { return { bind() { return { first: async () => null }; } }; } },
+    ASSETS: { fetch: async () => { assetsCalled = true; return new Response("dashboard"); } }
+  };
+  const response = await worker.fetch(new Request("https://unclaimed.example.test/"), env);
+  assert.equal(response.status, 404);
+  assert.equal(assetsCalled, false);
+});
+
+test("the configured platform hostname can still serve dashboard assets", async () => {
+  const env = {
+    APP_BASE_URL: "https://studio.edsprout.example",
+    DB: { prepare() { return { bind() { return { first: async () => null }; } }; } },
+    ASSETS: { fetch: async () => new Response("dashboard-shell") }
+  };
+  const response = await worker.fetch(new Request("https://studio.edsprout.example/"), env);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "dashboard-shell");
+});
