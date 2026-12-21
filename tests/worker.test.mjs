@@ -178,3 +178,76 @@ test("client onboarding route is hidden from authenticated non-operators", async
   );
   assert.equal(response.status, 404);
 });
+
+
+function releaseRouteEnv(role = "owner") {
+  const contentRows = [
+    { content_key: "site", content_json: JSON.stringify({ businessName: "Example Business" }) }
+  ];
+  const env = {
+    AUTH: { api: { getSession: async () => ({
+      user: { id: "auth-client-1", email: "client@example.test", emailVerified: true }
+    }) } },
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return {
+              first: async () => {
+                if (sql.includes("SELECT id, email FROM users")) return { id: "client-1", email: "client@example.test" };
+                if (sql.includes("SELECT m.role")) return { role };
+                if (sql.includes("SELECT id, status, content_version")) return { id: "site-1", status: "draft", content_version: 3, current_release_id: null };
+                if (sql.includes("COALESCE(MAX(release_number)")) return { latest: 1 };
+                return null;
+              },
+              all: async () => sql.includes("FROM site_content")
+                ? { results: contentRows }
+                : { results: [{ id: "release-1", release_number: 1, content_version: 2, status: "prepared", created_at: "2026-12-21T10:00:00.000Z", activated_at: null }] },
+              sql, args
+            };
+          }
+        };
+      },
+      batch: async () => [{ success: true, meta: { changes: 1 } }, { success: true, meta: { changes: 1 } }]
+    }
+  };
+  return env;
+}
+
+test("website release history is available only inside the member's workspace", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/releases"),
+    releaseRouteEnv("viewer")
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.releases[0].releaseNumber, 1);
+});
+
+test("viewers cannot prepare website releases", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/releases", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expectedVersion: 3 })
+    }),
+    releaseRouteEnv("viewer")
+  );
+  assert.equal(response.status, 403);
+});
+
+test("editors and owners can prepare a numbered release but it remains private", async () => {
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/releases", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expectedVersion: 3 })
+    }),
+    releaseRouteEnv("owner")
+  );
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.prepared, true);
+  assert.equal(body.release.releaseNumber, 2);
+  assert.equal(body.public, false);
+});
