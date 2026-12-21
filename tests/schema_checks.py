@@ -7,7 +7,7 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "custom_domains", "website_subdomains", "website_releases", "website_release_assets"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications", "rateLimit", "custom_domains", "website_subdomains", "website_releases", "website_release_assets"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
@@ -116,6 +116,11 @@ auth_session_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_sessio
 assert {"id", "userId", "token", "expiresAt", "ipAddress", "userAgent", "impersonatedBy"} <= auth_session_cols
 auth_account_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_accounts)")}
 assert {"id", "userId", "accountId", "providerId", "password"} <= auth_account_cols
+rate_limit_cols = {row[1] for row in db.execute('PRAGMA table_info("rateLimit")')}
+assert {"id", "key", "count", "lastRequest"} <= rate_limit_cols
+rate_limit_indexes = db.execute('PRAGMA index_list("rateLimit")').fetchall()
+assert any(index[2] == 1 for index in rate_limit_indexes), "Rate-limit keys must be unique"
+
 auth_verification_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_verifications)")}
 assert {"id", "identifier", "value", "expiresAt"} <= auth_verification_cols
 
