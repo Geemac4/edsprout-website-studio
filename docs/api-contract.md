@@ -24,11 +24,14 @@ All protected routes require a valid session accepted by the configured identity
 ## EdSprout platform administration
 These endpoints require an active record in `platform_operators`. Client workspace owner/admin roles do not grant this privilege.
 - GET /api/platform/workspaces: returns workspace summaries with website and member counts.
-- POST /api/platform/workspaces: creates a client workspace, its first owner membership, its first draft website and an audit event in one D1 batch.
-  - Body: { "name": "Client Name", "slug": "client-name", "ownerUserId": "existing-user-id", "websiteName": "Main Website", "websiteSlug": "main-website" }
-  - The owner must already exist as an active user. Account invitations and user creation are not yet implemented.
+- POST /api/platform/clients: creates a Better Auth login, links it to an EdSprout user principal, creates the client's workspace, owner membership, first draft website and audit event, then requests an email-verification message.
+  - Body: { "displayName": "Client Name", "email": "owner@example.com", "workspaceName": "Client Workspace", "workspaceSlug": "client-workspace", "websiteName": "Main Website", "websiteSlug": "main-website" }
+  - Public registration remains disabled. Only an active platform operator can call this route.
+  - The generated initial credential is never returned. The client must verify their email, then use Forgot password to set a private password.
+  - The Better Auth identity is created before the EdSprout D1 batch. If the batch fails, the response is 503 CLIENT_RECORDS_PENDING; a retry reuses the unlinked auth identity and completes the EdSprout records.
+  - Returns 201 with the client, workspace, draft website and whether the verification-email request was accepted.
   - Workspace and website slugs must be lowercase letters/numbers separated by single hyphens, with a maximum of 60 characters.
-  - Returns 201 with the created workspace and website.
+- POST /api/platform/workspaces: legacy staff route that creates a workspace for an already-provisioned owner. Prefer /api/platform/clients for new client onboarding.
 - There is no public platform-operator bootstrap endpoint. Initial operator access is granted through a controlled administrative database operation after authentication is deployed.
 
 ## Status codes
@@ -36,3 +39,8 @@ These endpoints require an active record in `platform_operators`. Client workspa
 
 ## Membership invitation implementation status
 The database includes tenant-scoped invitation records with hashed tokens, seven-day expiry, accepted/revoked state and a database role constraint. Server-side token generation and verified-email eligibility helpers are implemented and tested. The acceptance service checks the verified email against the invitation, revalidates user/workspace state in the write batch, creates membership, consumes the invitation and writes an audit event together. Existing memberships are not silently upgraded by accepting an invitation. A separate revocation service permits only active workspace owners/admins to revoke pending invitations and records the action in the same D1 batch. Invitation creation is also restricted to active workspace owners/admins, rejects duplicate active invitations, and writes the invitation plus audit event in one D1 batch. Its raw token is returned only to trusted server code for immediate email delivery. A Resend HTTP API adapter now builds an HTTPS acceptance link, escapes workspace text for HTML and keeps provider errors from leaking sensitive response details. Delivery requires RESEND_API_KEY, MAIL_FROM and APP_BASE_URL configuration; these are not configured yet. A server-side orchestration service sends the email after issuance and attempts to revoke the invitation if delivery fails. No invitation creation, acceptance or revocation HTTP endpoint is exposed yet; public routes depend on live verified-email authentication, rate limiting and transactional email delivery.
+
+
+## Client onboarding implementation notes
+
+The account-creation workflow is implemented in `src/client-provisioning.js`. It deliberately separates Better Auth login identity from EdSprout's application principal and tenant membership. The login account begins unverified; the identity layer denies access until Better Auth confirms the email. A retry can recover an auth identity created before an interrupted EdSprout-side transaction. This route is an API foundation only; the staff-facing onboarding screen, rate limiting, first-operator bootstrap, production D1 and email configuration, and end-to-end delivery test remain outstanding.
