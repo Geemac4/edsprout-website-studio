@@ -6,6 +6,7 @@ import { validateContentItems } from "./content-schema.js";
 import { listMedia, uploadMedia, getMedia, deleteMedia } from "./media-api.js";
 import { getWebsitePreview } from "./preview.js";
 import { provisionClientWorkspace } from "./client-provisioning.js";
+import { prepareWebsiteRelease, listWebsiteReleases } from "./publishing.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -132,6 +133,22 @@ export default {
         return json({ websites: rows.results ?? [] });
       }
 
+      const releasesMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/releases$/);
+      if (releasesMatch) {
+        const [, tenantId, websiteId] = releasesMatch;
+        const membership = await getMembership(env.DB, tenantId, identity.userId);
+        if (!membership) return errorResponse(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
+        if (request.method === "GET") {
+          return json({ releases: await listWebsiteReleases(env.DB, tenantId, websiteId) });
+        }
+        if (request.method === "POST") {
+          if (!canEdit(membership.role)) return errorResponse(403, "FORBIDDEN", "You do not have permission to prepare a website release.");
+          let body;
+          try { body = await request.json(); } catch { return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON."); }
+          const release = await prepareWebsiteRelease(env.DB, { tenantId, websiteId, userId: identity.userId, expectedVersion: body?.expectedVersion });
+          return json({ prepared: true, release, public: false }, 201);
+        }
+      }
       const previewMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/preview$/);
       if (previewMatch && request.method === "GET") {
         const [, tenantId, websiteId] = previewMatch;
