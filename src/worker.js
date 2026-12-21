@@ -159,7 +159,7 @@ export default {
       }
 
 
-      const subdomainMatch = url.pathname.match(/^\\/api\\/workspaces\\/([a-zA-Z0-9_-]+)\\/websites\\/([a-zA-Z0-9_-]+)\\/subdomain$/);
+      const subdomainMatch = url.pathname.match(/^[/]api[/]workspaces[/]([a-zA-Z0-9_-]+)[/]websites[/]([a-zA-Z0-9_-]+)[/]subdomain$/);
       if (subdomainMatch) {
         const [, tenantId, websiteId] = subdomainMatch;
         const membership = await getMembership(env.DB, tenantId, identity.userId);
