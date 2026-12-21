@@ -68,7 +68,6 @@ export async function prepareWebsiteRelease(db, input) {
   }
 
   const releaseId = crypto.randomUUID();
-  const releaseId = crypto.randomUUID();
   const now = new Date().toISOString();
   const assetStatements = assetIds.map(assetId => db.prepare(
     "INSERT INTO website_release_assets (id, tenant_id, website_id, release_id, asset_id, storage_key, mime_type, byte_size, created_at) SELECT ?, ?, ?, ?, m.id, m.storage_key, m.mime_type, m.byte_size, ? FROM media_assets m WHERE m.id = ? AND m.tenant_id = ? AND m.website_id = ? AND m.deleted_at IS NULL AND EXISTS (SELECT 1 FROM website_releases r WHERE r.id = ? AND r.tenant_id = ? AND r.website_id = ?)"
