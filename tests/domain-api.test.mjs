@@ -329,3 +329,19 @@ test("keeps the hostname reserved and offline when provider cleanup fails", asyn
   assert.equal(batches.length, 1);
   assert.match(batches[0][0].sql, /removal_requested_at = COALESCE/);
 });
+
+
+test("a domain marked for removal cannot be reactivated by a concurrent refresh", async () => {
+  const db = {
+    prepare() {
+      return { bind() { return { first: async () => ({
+        id: "domain-removing", hostname: "www.example.com", status: "failed",
+        provider_hostname_id: "cf-host-removing", removal_requested_at: new Date().toISOString()
+      }) }; }};
+    }
+  };
+  const result = await refreshCloudflareDomain(db, cloudflareEnv, {
+    tenantId: "tenant-a", websiteId: "site-a", domainId: "domain-removing", userId: "owner-a"
+  }, async () => { throw new Error("provider must not be called"); });
+  assert.equal(result.response.status, 409);
+});
