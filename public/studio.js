@@ -301,6 +301,7 @@ function renderPages(pages) {
     const card = document.createElement("article");
     card.className = "repeat-card";
     card.dataset.pageIndex = String(index);
+    card.dataset.pageId = page.id;
     const heading = document.createElement("div");
     heading.className = "repeat-card-heading";
     const title = document.createElement("strong");
