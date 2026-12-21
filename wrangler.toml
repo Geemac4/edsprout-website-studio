@@ -20,7 +20,7 @@ bucket_name = "REPLACE_AFTER_PROVISIONING"
 # MAIL_FROM = "EdSprout <no-reply@your-verified-sender-domain>"
 # CLOUDFLARE_ZONE_ID = "your-32-character-zone-id"
 # CLOUDFLARE_SAAS_TARGET = "customers.your-owned-domain"
-# PLATFORM_SUBDOMAIN_BASE = "sites.your-owned-domain"
+# PLATFORM_SUBDOMAIN_BASE = "your-owned-domain"
 # PLATFORM_SUBDOMAIN_READY = "true"  # only after wildcard DNS and TLS routing are verified
 
 # Store these with wrangler secret put, never in this file:
