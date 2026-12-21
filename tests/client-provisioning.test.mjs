@@ -12,7 +12,7 @@ const validInput = {
 };
 
 function fixture({ existingAppUser = null, existingAuthUser = null, batchFails = false } = {}) {
-  const calls = { created: 0, verification: 0, batches: 0, statements: [] };
+  const calls = { created: 0, verification: 0, batches: 0, statements: [], createUserHeaders: null };
   let authRecord = existingAuthUser;
   const db = {
     prepare(sql) {
@@ -38,8 +38,9 @@ function fixture({ existingAppUser = null, existingAuthUser = null, batchFails =
   };
   const auth = {
     api: {
-      createUser: async ({ body }) => {
+      createUser: async ({ body, headers }) => {
         calls.created += 1;
+        calls.createUserHeaders = headers;
         assert.equal(body.email, validInput.email);
         assert.equal(body.role, "user");
         assert.ok(body.password.length >= 32);
@@ -64,13 +65,15 @@ test("client provisioning validates required identity and workspace fields", () 
 
 test("provisions an auth identity, EdSprout owner, workspace and draft website", async () => {
   const f = fixture();
-  const result = await provisionClientWorkspace(f.db, f.auth, validInput, "operator-1", "https://studio.example");
+  const operatorHeaders = new Headers({ cookie: "better-auth.session_token=verified-session" });
+  const result = await provisionClientWorkspace(f.db, f.auth, validInput, "operator-1", "https://studio.example", operatorHeaders);
   assert.equal(result.status, 201);
   assert.equal(result.body.created, true);
   assert.equal(result.body.verificationRequested, true);
   assert.equal(result.body.client.email, validInput.email);
   assert.equal(result.body.website.status, "draft");
   assert.equal(f.calls.created, 1);
+  assert.equal(f.calls.createUserHeaders, operatorHeaders);
   assert.equal(f.calls.verification, 1);
   assert.equal(f.calls.statements.length, 5);
 });
