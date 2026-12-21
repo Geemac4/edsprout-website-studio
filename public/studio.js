@@ -87,6 +87,9 @@ async function openWebsite(workspace, website) {
     }
     canEditWebsite = ["owner", "admin", "editor"].includes(workspace.role);
     fillBusinessForm(site);
+    renderPages(readDocument("pages", []));
+    renderProducts(readDocument("products", []));
+    renderTheme(readDocument("theme", {}));
     for (const control of editorForm.elements) {
       if (control !== saveButton) control.disabled = !canEditWebsite;
     }
@@ -264,3 +267,286 @@ async function initialiseWorkspace() {
 }
 
 initialiseWorkspace();
+
+
+function readDocument(key, fallback) {
+  const item = activeContent.find(entry => entry.key === key);
+  if (!item) return fallback;
+  try { return JSON.parse(item.value); } catch { return fallback; }
+}
+
+function makeField(labelText, value, className = "", type = "text") {
+  const label = document.createElement("label");
+  if (className) label.className = className;
+  label.append(document.createTextNode(labelText));
+  const input = document.createElement(type === "textarea" ? "textarea" : "input");
+  if (type === "textarea") input.rows = 4;
+  else input.type = type;
+  input.value = value ?? "";
+  label.append(input);
+  return { label, input };
+}
+
+function renderPages(pages) {
+  const list = document.getElementById("pages-list");
+  if (!list) return;
+  list.replaceChildren();
+  if (!pages.length) {
+    const empty = document.createElement("p");
+    empty.className = "field-hint";
+    empty.textContent = "No pages added yet. Select Add page to create your first page.";
+    list.append(empty);
+  }
+  pages.forEach((page, index) => {
+    const card = document.createElement("article");
+    card.className = "repeat-card";
+    card.dataset.pageIndex = String(index);
+    const heading = document.createElement("div");
+    heading.className = "repeat-card-heading";
+    const title = document.createElement("strong");
+    title.textContent = page.title || "Untitled page";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      const next = readPagesFromForm();
+      next.splice(index, 1);
+      renderPages(next);
+    });
+    heading.append(title, remove);
+    const grid = document.createElement("div");
+    grid.className = "form-grid";
+    const titleField = makeField("Page title", page.title);
+    titleField.input.maxLength = 120;
+    titleField.input.dataset.pageField = "title";
+    const slugField = makeField("Page address (slug)", page.slug);
+    slugField.input.maxLength = 80;
+    slugField.input.dataset.pageField = "slug";
+    const bodyField = makeField("Page content", page.body, "full-field", "textarea");
+    bodyField.input.maxLength = 20000;
+    bodyField.input.dataset.pageField = "body";
+    const visibleLabel = document.createElement("label");
+    visibleLabel.className = "visibility-toggle";
+    const visible = document.createElement("input");
+    visible.type = "checkbox";
+    visible.checked = page.visible !== false;
+    visible.dataset.pageField = "visible";
+    visibleLabel.append(visible, document.createTextNode(" Show this page on the website"));
+    grid.append(titleField.label, slugField.label, bodyField.label, visibleLabel);
+    card.append(heading, grid);
+    list.append(card);
+  });
+  list.querySelectorAll("input,textarea").forEach(control => control.disabled = !canEditWebsite);
+  const add = document.getElementById("add-page");
+  const save = document.getElementById("save-pages");
+  if (add) add.disabled = !canEditWebsite || pages.length >= 30;
+  if (save) save.disabled = !canEditWebsite;
+}
+
+function readPagesFromForm() {
+  return Array.from(document.querySelectorAll("#pages-list .repeat-card")).map(card => {
+    const get = name => card.querySelector(`[data-page-field="${name}"]`);
+    const title = get("title").value.trim();
+    const slug = get("slug").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return {
+      id: card.dataset.pageId || `page-${card.dataset.pageIndex}-${slug}`,
+      title, slug, body: get("body").value,
+      visible: get("visible").checked
+    };
+  });
+}
+
+function renderProducts(products) {
+  const list = document.getElementById("products-list");
+  if (!list) return;
+  list.replaceChildren();
+  if (!products.length) {
+    const empty = document.createElement("p");
+    empty.className = "field-hint";
+    empty.textContent = "No products or services added yet. Select Add item to begin.";
+    list.append(empty);
+  }
+  products.forEach((product, index) => {
+    const card = document.createElement("article");
+    card.className = "repeat-card product-card";
+    card.dataset.productIndex = String(index);
+    card.dataset.productId = product.id;
+    const heading = document.createElement("div");
+    heading.className = "repeat-card-heading";
+    const title = document.createElement("strong");
+    title.textContent = product.name || "New item";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      const next = readProductsFromForm();
+      next.splice(index, 1);
+      renderProducts(next);
+    });
+    heading.append(title, remove);
+    const grid = document.createElement("div");
+    grid.className = "form-grid";
+    const name = makeField("Product or service name", product.name);
+    name.input.maxLength = 120;
+    name.input.dataset.productField = "name";
+    const price = makeField("Price (optional)", product.price ?? "", "", "number");
+    price.input.min = "0";
+    price.input.step = "0.01";
+    price.input.dataset.productField = "price";
+    const description = makeField("Description", product.description || "", "full-field", "textarea");
+    description.input.maxLength = 2000;
+    description.input.dataset.productField = "description";
+    const visibleLabel = document.createElement("label");
+    visibleLabel.className = "visibility-toggle";
+    const visible = document.createElement("input");
+    visible.type = "checkbox";
+    visible.checked = product.visible !== false;
+    visible.dataset.productField = "visible";
+    visibleLabel.append(visible, document.createTextNode(" Show this item on the website"));
+    grid.append(name.label, price.label, description.label, visibleLabel);
+    card.append(heading, grid);
+    list.append(card);
+  });
+  list.querySelectorAll("input,textarea").forEach(control => control.disabled = !canEditWebsite);
+  const add = document.getElementById("add-product");
+  const save = document.getElementById("save-products");
+  if (add) add.disabled = !canEditWebsite || products.length >= 100;
+  if (save) save.disabled = !canEditWebsite;
+}
+
+function readProductsFromForm() {
+  return Array.from(document.querySelectorAll("#products-list .product-card")).map(card => {
+    const get = name => card.querySelector(`[data-product-field="${name}"]`);
+    const priceText = get("price").value.trim();
+    const item = {
+      id: card.dataset.productId,
+      name: get("name").value.trim(),
+      description: get("description").value.trim(),
+      visible: get("visible").checked
+    };
+    if (priceText !== "") item.price = Number(priceText);
+    return item;
+  });
+}
+
+function renderTheme(theme) {
+  const fields = document.getElementById("theme-fields");
+  if (!fields) return;
+  for (const control of fields.querySelectorAll('input[type="color"]')) {
+    control.value = /^#[0-9a-fA-F]{6}$/.test(theme[control.name] || "") ? theme[control.name] : control.value;
+    control.disabled = !canEditWebsite;
+  }
+  const save = document.getElementById("save-theme");
+  if (save) save.disabled = !canEditWebsite;
+}
+
+async function saveDocument(key, value, statusId, buttonId, successText) {
+  if (!activeWebsite || !canEditWebsite) return;
+  const status = document.getElementById(statusId);
+  const button = document.getElementById(buttonId);
+  button.disabled = true;
+  status.textContent = "Saving…";
+  const map = new Map(activeContent.map(item => [item.key, item.value]));
+  map.set(key, JSON.stringify(value));
+  const content = Array.from(map, ([itemKey, itemValue]) => ({ key: itemKey, value: itemValue }));
+  try {
+    const { workspace, website } = activeWebsite;
+    const response = await fetch(
+      `/api/workspaces/${encodeURIComponent(workspace.id)}/websites/${encodeURIComponent(website.id)}/content`,
+      { method: "PUT", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedVersion: activeVersion, content }) }
+    );
+    const data = await response.json();
+    if (!response.ok) {
+      status.textContent = response.status === 409
+        ? "This website changed elsewhere. Close and reopen it to load the latest version."
+        : (data.message || "Could not save. Please try again.");
+      return;
+    }
+    activeVersion = data.version;
+    activeContent = content;
+    status.textContent = successText;
+    status.dataset.tone = "success";
+    showNotice("Changes saved.", successText, "success");
+  } catch {
+    status.textContent = "Connection problem. Your entries remain on this screen. Please try again.";
+  } finally {
+    button.disabled = !canEditWebsite;
+  }
+}
+
+document.getElementById("add-page")?.addEventListener("click", () => {
+  const pages = readPagesFromForm();
+  if (pages.length >= 30) return;
+  pages.push({ id: `page-${crypto.randomUUID()}`, title: "", slug: "", body: "", visible: true });
+  renderPages(pages);
+  const cards = document.querySelectorAll("#pages-list .repeat-card");
+  const last = cards[cards.length - 1];
+  if (last) {
+    last.dataset.pageId = pages[pages.length - 1].id;
+    last.querySelector('[data-page-field="title"]')?.focus();
+  }
+});
+
+document.getElementById("save-pages")?.addEventListener("click", () => {
+  const pages = readPagesFromForm();
+  const ids = new Set();
+  const slugs = new Set();
+  for (const page of pages) {
+    if (!page.title || !page.slug || !page.body.trim()) {
+      setDocumentStatus("pages-status", "Each page needs a title, page address and content.");
+      return;
+    }
+    if (ids.has(page.id) || slugs.has(page.slug)) {
+      setDocumentStatus("pages-status", "Each page must have a unique page address.");
+      return;
+    }
+    ids.add(page.id); slugs.add(page.slug);
+  }
+  saveDocument("pages", pages, "pages-status", "save-pages", "Your website pages have been saved.");
+});
+
+document.getElementById("add-product")?.addEventListener("click", () => {
+  const products = readProductsFromForm();
+  if (products.length >= 100) return;
+  products.push({ id: `product-${crypto.randomUUID()}`, name: "", description: "", visible: true });
+  renderProducts(products);
+  const cards = document.querySelectorAll("#products-list .product-card");
+  const last = cards[cards.length - 1];
+  if (last) last.querySelector('[data-product-field="name"]')?.focus();
+});
+
+document.getElementById("save-products")?.addEventListener("click", () => {
+  const products = readProductsFromForm();
+  const ids = new Set();
+  for (const product of products) {
+    if (!product.name) {
+      setDocumentStatus("products-status", "Every item needs a name.");
+      return;
+    }
+    if (ids.has(product.id)) {
+      setDocumentStatus("products-status", "Each item must have a unique ID.");
+      return;
+    }
+    if (product.price !== undefined && (!Number.isFinite(product.price) || product.price < 0)) {
+      setDocumentStatus("products-status", "Enter a valid price of zero or more.");
+      return;
+    }
+    ids.add(product.id);
+  }
+  saveDocument("products", products, "products-status", "save-products", "Your products and services have been saved.");
+});
+
+document.getElementById("save-theme")?.addEventListener("click", () => {
+  const theme = {};
+  document.querySelectorAll("#theme-fields input[type='color']").forEach(input => theme[input.name] = input.value);
+  saveDocument("theme", theme, "theme-status", "save-theme", "Your website colours have been saved.");
+});
+
+function setDocumentStatus(id, message) {
+  const status = document.getElementById(id);
+  if (status) status.textContent = message;
+}
