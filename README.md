@@ -31,7 +31,7 @@ EdSprout-controlled multi-client website management platform.
 ## Development sequence
 1. [In progress] Tenant-aware schema, API boundaries, dashboard and platform administration foundation.
 2. Integrate authentication and secure first-operator bootstrap.
-3. Complete client onboarding, invitations and member management.
+3. [In progress] Invitation schema and secure token primitives; complete delivery, acceptance and member management after authentication and email are configured.
 4. Complete authenticated content editing, audit history and media authorization.
 5. Add isolated website publishing and rollback.
 6. Provision Cloudflare resources only after the account owner authorizes the connection.
