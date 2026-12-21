@@ -32,10 +32,10 @@ export default {
 
       // Public release assets and active customer hostnames are resolved before the dashboard fallback.
       const publicMediaMatch = url.pathname.match(/^[/]__edsprout[/]media[/]([a-zA-Z0-9_-]+)[/]([a-zA-Z0-9_-]+)$/);
-      if (publicMediaMatch) return await servePublicReleaseMedia(request, env, publicMediaMatch[1], publicMediaMatch[2]);
+      if (publicMediaMatch) return secureResponse(await servePublicReleaseMedia(request, env, publicMediaMatch[1], publicMediaMatch[2]), request);
       if (request.method === "GET" && env.DB) {
         const publicSite = await servePublicWebsite(request, env);
-        if (publicSite) return publicSite;
+        if (publicSite) return secureResponse(publicSite, request);
       }
       // Unknown customer hostnames must never fall through to the platform dashboard or API.
       // Public release media is handled above; public website requests are handled by servePublicWebsite.
