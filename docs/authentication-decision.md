@@ -100,12 +100,19 @@ The form is only shown after the protected `/api/me` route returns 401. When aut
 The Worker integration must dispatch requests under `/api/auth/` to `auth.handler(request)` **before** the general `requireIdentity` middleware. All other protected API routes must continue to use server-validated sessions and EdSprout membership checks. The sign-in interface is a frontend integration point only; it does not mean the authentication backend is active.
 
 
+### Transactional email delivery
+
+`src/auth-email.js` provides a Resend HTTP adapter for Better Auth verification and password-reset messages. Email templates escape recipient names and action URLs, and the sender uses only the configured `RESEND_API_KEY`, `MAIL_FROM` and `APP_BASE_URL` values. The Worker passes its execution context to Better Auth so email delivery can continue with `waitUntil` after the response. Provider failures are reduced to generic errors and no verification/reset token or link is logged.
+
+The email adapter is implemented but cannot deliver messages until EdSprout configures a Resend account, verifies its sending domain, and adds the Worker secret/variables. Do not create real client accounts before that setup is complete.
+
 ### Current implementation status (21 December 2026)
 
 - Better Auth runtime package pinned to `1.7.31`.
 - D1-backed Better Auth instance factory added in `src/auth.js`.
 - Auth handler routes are dispatched before the protected API middleware.
 - Session verification and active EdSprout user mapping are implemented in `src/identity.js`.
+- Resend-based email verification and password-reset delivery adapters are implemented in `src/auth-email.js` and connected to Better Auth.
 - Public email/password sign-up is disabled; password length policy is 12 to 128 characters.
 - Cloudflare client IP is read from `cf-connecting-ip`.
 - Auth remains fail-closed if the D1 binding, secret or base URL is absent.
