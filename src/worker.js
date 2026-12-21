@@ -23,6 +23,16 @@ export default {
       const auth = env.AUTH || createAuth(env, ctx);
       if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) {
         if (!auth) return errorResponse(503, "AUTH_NOT_CONFIGURED", "Authentication is not configured yet.");
+
+        // Better Auth's administrative endpoints are additionally gated by
+        // EdSprout's own active platform-operator directory. The plugin's
+        // least-privilege role then limits those operators to account creation.
+        if (url.pathname.startsWith("/api/auth/admin/")) {
+          const staffIdentity = await requireIdentity(request, env, auth);
+          if (!(await isPlatformOperator(env.DB, staffIdentity.userId))) {
+            return errorResponse(404, "NOT_FOUND", "Route not found.");
+          }
+        }
         return auth.handler(request);
       }
 
