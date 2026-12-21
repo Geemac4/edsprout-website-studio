@@ -1,5 +1,6 @@
-const API_BASE = "https://api.cloudflare.com/client/v4";
 import { normalizeHostname } from "./domain-validation.js";
+
+const API_BASE = "https://api.cloudflare.com/client/v4";
 
 function config(env) {
   const token = env?.CLOUDFLARE_API_TOKEN;
@@ -23,14 +24,19 @@ export function isCloudflareConfigured(env) {
 
 async function apiRequest(env, path, options = {}, fetcher = fetch) {
   const { token } = config(env);
-  const response = await fetcher(API_BASE + path, {
-    method: options.method ?? "GET",
-    headers: {
-      authorization: "Bearer " + token,
-      "content-type": "application/json"
-    },
-    ...(options.body ? { body: JSON.stringify(options.body) } : {})
-  });
+  let response;
+  try {
+    response = await fetcher(API_BASE + path, {
+      method: options.method ?? "GET",
+      headers: {
+        authorization: "Bearer " + token,
+        "content-type": "application/json"
+      },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {})
+    });
+  } catch {
+    throw Object.assign(new Error("Cloudflare could not be reached. Try again shortly."), { status: 503, code: "CLOUDFLARE_UNAVAILABLE" });
+  }
   let payload;
   try { payload = await response.json(); }
   catch { throw Object.assign(new Error("Cloudflare returned an unreadable response."), { status: 502, code: "CLOUDFLARE_BAD_RESPONSE" }); }
@@ -114,7 +120,9 @@ export async function lookupCnameTargets(hostname, fetcher = fetch) {
   const url = new URL("https://cloudflare-dns.com/dns-query");
   url.searchParams.set("name", hostname);
   url.searchParams.set("type", "CNAME");
-  const response = await fetcher(url, { headers: { accept: "application/dns-json" } });
+  let response;
+  try { response = await fetcher(url, { headers: { accept: "application/dns-json" } }); }
+  catch { throw Object.assign(new Error("The DNS lookup service is temporarily unavailable."), { status: 503, code: "DNS_LOOKUP_UNAVAILABLE" }); }
   if (!response.ok) throw Object.assign(new Error("The DNS lookup service is temporarily unavailable."), { status: 503, code: "DNS_LOOKUP_UNAVAILABLE" });
   const payload = await response.json();
   if (payload.Status !== 0) return [];
