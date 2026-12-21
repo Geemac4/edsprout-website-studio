@@ -7,7 +7,7 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
@@ -55,3 +55,22 @@ except sqlite3.IntegrityError:
     pass
 
 print("Schema, platform-operator separation, invitation constraints and tenant-isolation checks passed.")
+
+media_cols = {row[1] for row in db.execute("PRAGMA table_info(media_assets)")}
+assert {"tenant_id", "website_id", "storage_key", "mime_type", "byte_size", "created_by", "deleted_at"} <= media_cols
+
+db.execute("INSERT INTO media_assets (id,tenant_id,website_id,storage_key,original_name,mime_type,byte_size,created_by) VALUES ('media-a','tenant-a','site-a','tenant-a/site-a/random-a','photo.png','image/png',1024,'user-a')")
+try:
+    db.execute("INSERT INTO media_assets (id,tenant_id,website_id,storage_key,original_name,mime_type,byte_size,created_by) VALUES ('media-cross','tenant-b','site-a','tenant-b/site-a/random-b','photo.png','image/png',1024,'user-a')")
+    raise AssertionError("Cross-tenant media reference was accepted")
+except sqlite3.IntegrityError:
+    pass
+
+for mime, size in [("image/svg+xml", 100), ("image/png", 5242881)]:
+    try:
+        db.execute("INSERT INTO media_assets (id,tenant_id,website_id,storage_key,original_name,mime_type,byte_size,created_by) VALUES (?,?,?,?,?,?,?,?)", (f"invalid-{size}", "tenant-a", "site-a", f"invalid/{size}", "x", mime, size, "user-a"))
+        raise AssertionError("Invalid media metadata was accepted")
+    except sqlite3.IntegrityError:
+        pass
+
+print("Media tenant isolation and storage metadata constraints passed.")
