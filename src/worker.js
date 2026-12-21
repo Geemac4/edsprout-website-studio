@@ -6,7 +6,8 @@ import { validateContentItems } from "./content-schema.js";
 import { listMedia, uploadMedia, getMedia, deleteMedia } from "./media-api.js";
 import { getWebsitePreview } from "./preview.js";
 import { provisionClientWorkspace } from "./client-provisioning.js";
-import { prepareWebsiteRelease, listWebsiteReleases } from "./publishing.js";
+import { prepareWebsiteRelease, listWebsiteReleases, activateWebsiteRelease } from "./publishing.js";
+import { servePublicWebsite, servePublicReleaseMedia } from "./public-site.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -16,6 +17,14 @@ export default {
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/health") {
         return json({ ok: true, service: "edsprout-website-studio" });
+      }
+
+      // Public release assets and active customer hostnames are resolved before the dashboard fallback.
+      const publicMediaMatch = url.pathname.match(/^\\/__edsprout\\/media\\/([a-zA-Z0-9_-]+)\\/([a-zA-Z0-9_-]+)$/);
+      if (publicMediaMatch) return await servePublicReleaseMedia(request, env, publicMediaMatch[1], publicMediaMatch[2]);
+      if (request.method === "GET" && env.DB) {
+        const publicSite = await servePublicWebsite(request, env);
+        if (publicSite) return publicSite;
       }
 
       // Static dashboard assets are public; all customer data APIs remain protected.
@@ -148,6 +157,15 @@ export default {
           const release = await prepareWebsiteRelease(env.DB, { tenantId, websiteId, userId: identity.userId, expectedVersion: body?.expectedVersion });
           return json({ prepared: true, release, public: false }, 201);
         }
+      }
+      const activateMatch = url.pathname.match(/^\\/api\\/workspaces\\/([a-zA-Z0-9_-]+)\\/websites\\/([a-zA-Z0-9_-]+)\\/releases\\/([a-zA-Z0-9_-]+)\\/activate$/);
+      if (activateMatch && request.method === "POST") {
+        const [, tenantId, websiteId, releaseId] = activateMatch;
+        const membership = await getMembership(env.DB, tenantId, identity.userId);
+        if (!membership) return errorResponse(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
+        if (!["owner", "admin"].includes(membership.role)) return errorResponse(403, "FORBIDDEN", "Only workspace owners and administrators can publish a website.");
+        const release = await activateWebsiteRelease(env.DB, env.MEDIA, { tenantId, websiteId, releaseId, userId: identity.userId });
+        return json({ activated: true, public: true, release });
       }
       const previewMatch = url.pathname.match(/^\/api\/workspaces\/([a-zA-Z0-9_-]+)\/websites\/([a-zA-Z0-9_-]+)\/preview$/);
       if (previewMatch && request.method === "GET") {
