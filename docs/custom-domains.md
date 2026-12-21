@@ -64,3 +64,26 @@ Still not enabled: Cloudflare API provisioning, certificate polling, provider cl
 - `DELETE /api/workspaces/{tenantId}/websites/{websiteId}/domains/{domainId}`: owner/admin only; cancel and delete only a pending DNS challenge. Provider-connected domains require provider cleanup before removal.
 
 A website can have up to five non-removed domain records. The hostname remains globally unique while reserved. The raw verification token is returned only when the challenge is created and is never stored in D1 or returned by the listing API.
+
+
+## Cloudflare for SaaS provider adapter
+
+The server-side adapter is implemented in `src/cloudflare-saas.js`. It:
+- Creates a custom hostname using Cloudflare's Custom Hostnames API and TXT certificate validation.
+- Attaches an EdSprout domain-record ID as provider metadata so a retry can safely find and reuse the same provider hostname.
+- Retrieves the provider's certificate TXT validation records and separate hostname-ownership TXT record.
+- Tracks hostname activation and certificate status independently.
+- Requires the configured SaaS CNAME target to resolve for the customer hostname before EdSprout marks the domain active.
+- Keeps the Cloudflare API token server-side. The dashboard receives only public DNS instructions.
+
+The provider integration requires these Worker settings:
+- Secret `CLOUDFLARE_API_TOKEN`: a narrowly scoped API token with SSL and Certificates Read and Write permissions.
+- Variable `CLOUDFLARE_ZONE_ID`: the EdSprout SaaS zone ID.
+- Variable `CLOUDFLARE_SAAS_TARGET`: the customer-facing CNAME target configured in the SaaS zone.
+
+The provider adapter is deliberately dormant until all three settings validate. No API token, zone ID, DNS zone or customer hostname has been connected in the live environment.
+
+Cloudflare's official setup guide requires a configured fallback origin and recommends a CNAME target for customer hostnames. Production readiness requires both the hostname status and SSL certificate status to be `active`, plus the customer DNS record pointing to the SaaS target. See:
+- https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/start/getting-started/
+- https://developers.cloudflare.com/api/custom-hostnames/methods/create/
+- https://developers.cloudflare.com/api/custom-hostnames/methods/get/
