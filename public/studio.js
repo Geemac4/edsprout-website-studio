@@ -13,6 +13,7 @@ let activeWebsite = null;
 let activeContent = [];
 let activeVersion = 0;
 let canEditWebsite = false;
+let mediaAssets = [];
 
 const siteFields = [
   "businessName", "descriptor", "tagline", "description", "phone", "whatsapp",
@@ -386,10 +387,14 @@ async function loadMediaLibrary() {
         setMediaStatus(data.message || "Your images could not be loaded.");
       }
       list.replaceChildren();
+      mediaAssets = [];
+      renderProducts(readProductsFromForm());
       return;
     }
     list.replaceChildren();
     const assets = Array.isArray(data.media) ? data.media : [];
+    mediaAssets = assets;
+    renderProducts(readProductsFromForm());
     if (!assets.length) {
       const empty = document.createElement("p");
       empty.className = "field-hint";
@@ -599,6 +604,23 @@ function renderPages(pages) {
     const bodyField = makeField("Page content", page.body, "full-field", "textarea");
     bodyField.input.maxLength = 20000;
     bodyField.input.dataset.pageField = "body";
+    const imageLabel = document.createElement("label");
+    imageLabel.className = "product-image-select";
+    imageLabel.textContent = "Product image (optional)";
+    const imageSelect = document.createElement("select");
+    imageSelect.dataset.productField = "imageAssetId";
+    const noImage = document.createElement("option");
+    noImage.value = "";
+    noImage.textContent = mediaAssets.length ? "No image selected" : "Upload images in the media library first";
+    imageSelect.append(noImage);
+    for (const asset of mediaAssets) {
+      const option = document.createElement("option");
+      option.value = asset.id;
+      option.textContent = asset.name || "Uploaded image";
+      imageSelect.append(option);
+    }
+    imageSelect.value = product.imageAssetId || "";
+    imageLabel.append(imageSelect);
     const visibleLabel = document.createElement("label");
     visibleLabel.className = "visibility-toggle";
     const visible = document.createElement("input");
@@ -610,7 +632,7 @@ function renderPages(pages) {
     card.append(heading, grid);
     list.append(card);
   });
-  list.querySelectorAll("input,textarea").forEach(control => control.disabled = !canEditWebsite);
+  list.querySelectorAll("input,textarea,select").forEach(control => control.disabled = !canEditWebsite);
   const add = document.getElementById("add-page");
   const save = document.getElementById("save-pages");
   if (add) add.disabled = !canEditWebsite || pages.length >= 30;
@@ -645,6 +667,7 @@ function renderProducts(products) {
     card.className = "repeat-card product-card";
     card.dataset.productIndex = String(index);
     card.dataset.productId = product.id;
+    card.dataset.imageAssetId = product.imageAssetId || "";
     const heading = document.createElement("div");
     heading.className = "repeat-card-heading";
     const title = document.createElement("strong");
@@ -678,7 +701,7 @@ function renderProducts(products) {
     visible.checked = product.visible !== false;
     visible.dataset.productField = "visible";
     visibleLabel.append(visible, document.createTextNode(" Show this item on the website"));
-    grid.append(name.label, price.label, description.label, visibleLabel);
+    grid.append(name.label, price.label, description.label, imageLabel, visibleLabel);
     card.append(heading, grid);
     list.append(card);
   });
@@ -699,6 +722,8 @@ function readProductsFromForm() {
       description: get("description").value.trim(),
       visible: get("visible").checked
     };
+    const imageAssetId = get("imageAssetId")?.value || card.dataset.imageAssetId || "";
+    if (imageAssetId) item.imageAssetId = imageAssetId;
     if (priceText !== "") item.price = Number(priceText);
     return item;
   });
