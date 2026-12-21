@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install pinned dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Test access and identity boundaries
         run: npm run test:node
       - name: Validate database schema
