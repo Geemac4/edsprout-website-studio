@@ -81,7 +81,7 @@ The required unique `users.identity_subject` column is now the deliberate link b
 
 ### Account provisioning boundary
 
-Email/password sign-up must remain disabled for public visitors. A verified email is necessary but not sufficient for access: a user must also be provisioned by EdSprout and have an active account row. The exact trusted staff provisioning mechanism must be designed and tested before account creation is exposed. Do not expose a public bootstrap endpoint or accept a client-supplied user ID as proof of authorization.
+Email/password sign-up must remain disabled for public visitors. A verified email is necessary but not sufficient for access: a user must also be provisioned by EdSprout and have an active account row. The staff-only client provisioning workflow is implemented and covered by automated tests. It remains unavailable for real clients until the first operator is bootstrapped and production authentication, email delivery and D1 have passed end-to-end checks. Do not expose a public bootstrap endpoint or accept a client-supplied user ID as proof of authorization.
 
 ### Deployment status
 
@@ -121,7 +121,7 @@ The email adapter is implemented but cannot deliver messages until EdSprout conf
 - Better Auth admin routes are additionally hidden unless the authenticated identity maps to an active EdSprout platform operator.
 - Migration `0007_better_auth_admin.sql` adds the plugin's schema fields. CI compares the combined migrations against the generated schema using SQLite column metadata.
 
-Still outstanding: bootstrap the first platform operator through a controlled database procedure, implement the complete audited client account plus workspace provisioning workflow, test account verification and password setup end to end, provision the D1 database and Worker secrets, configure transactional email, and run end-to-end tests against the actual D1 binding. The admin plugin is not a public sign-up route and the account-creation endpoint must not be treated as ready for client onboarding until the bootstrap and provisioning workflow pass.
+Still outstanding: provision production D1 and Worker secrets, configure and test transactional email, execute the documented first-operator bootstrap, and run end-to-end tests against the actual D1 binding. Client account, workspace, owner membership and draft website provisioning is implemented and covered by automated tests, but it must not be used for real clients until those deployment and end-to-end checks pass. The admin plugin is not a public sign-up route.
 
 
 ### Staff account administration boundary
