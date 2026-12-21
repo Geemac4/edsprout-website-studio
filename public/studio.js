@@ -245,14 +245,86 @@ async function saveBusinessInfo(event) {
 if (editorForm) editorForm.addEventListener("submit", saveBusinessInfo);
 if (closeEditorButton) closeEditorButton.addEventListener("click", closeEditor);
 
+const loginPanel = document.getElementById("login-panel");
+const loginForm = document.getElementById("login-form");
+const loginStatus = document.getElementById("login-status");
+const loginSubmit = document.getElementById("login-submit");
+const signOutButton = document.getElementById("sign-out");
+
+if (loginForm) {
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = new FormData(loginForm);
+    const email = String(form.get("email") || "").trim();
+    const password = String(form.get("password") || "");
+    if (!email || !password) return;
+    loginSubmit.disabled = true;
+    loginStatus.textContent = "Signing in securely…";
+    try {
+      const response = await fetch("/api/auth/sign-in/email", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        loginStatus.textContent = response.status === 404
+          ? "Secure sign-in is not connected yet. Please try again later."
+          : (data.message || "We could not sign you in. Check your details and try again.");
+        return;
+      }
+      loginForm.reset();
+      loginStatus.textContent = "";
+      if (loginPanel) loginPanel.hidden = true;
+      if (signOutButton) signOutButton.hidden = false;
+      await initialiseWorkspace();
+    } catch {
+      loginStatus.textContent = "Connection problem. Please try again.";
+    } finally {
+      loginSubmit.disabled = false;
+    }
+  });
+}
+
+if (signOutButton) {
+  signOutButton.addEventListener("click", async () => {
+    signOutButton.disabled = true;
+    try {
+      const response = await fetch("/api/auth/sign-out", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+      if (!response.ok) throw new Error("Sign out failed.");
+      if (signOutButton) signOutButton.hidden = true;
+      if (websiteList) websiteList.hidden = false;
+      if (editor) editor.hidden = true;
+      if (loginPanel) loginPanel.hidden = false;
+      if (loginStatus) loginStatus.textContent = "You have signed out.";
+      showNotice("You have signed out.", "Sign in again to access your website workspace.");
+    } catch {
+      showNotice("We could not sign you out.", "Please check your connection and try again.");
+    } finally {
+      signOutButton.disabled = false;
+    }
+  });
+}
+
 async function initialiseWorkspace() {
   try {
     const response = await fetch("/api/me", { credentials: "same-origin" });
     if (response.status === 503) {
+      if (loginPanel) loginPanel.hidden = true;
+      if (signOutButton) signOutButton.hidden = true;
       showNotice("Your workspace is being prepared.", "Secure sign-in is not connected yet. Your website data will appear here after your EdSprout account is activated.");
       return;
     }
     if (response.status === 401) {
+      if (loginPanel) loginPanel.hidden = false;
+      if (websiteList) websiteList.hidden = true;
+      if (signOutButton) signOutButton.hidden = true;
       showNotice("Please sign in to continue.", "Your website information is protected and will appear after you sign in.");
       return;
     }
@@ -260,6 +332,8 @@ async function initialiseWorkspace() {
     const workspacesResponse = await fetch("/api/workspaces", { credentials: "same-origin" });
     if (!workspacesResponse.ok) throw new Error("Workspace list could not be loaded.");
     const data = await workspacesResponse.json();
+    if (loginPanel) loginPanel.hidden = true;
+    if (signOutButton) signOutButton.hidden = false;
     showNotice("You are securely signed in.", "Your workspace access is active. Only businesses assigned to your account are displayed.", "success");
     renderWebsites(data.workspaces ?? []);
   } catch {
