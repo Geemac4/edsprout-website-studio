@@ -143,7 +143,7 @@ export default {
         return json({ websites: rows.results ?? [] });
       }
 
-      const domainsMatch = url.pathname.match(/^\\/api\\/workspaces\\/([a-zA-Z0-9_-]+)\\/websites\\/([a-zA-Z0-9_-]+)\\/domains(?:\\/([a-zA-Z0-9_-]+)(?:\\/(verify))?)?$/);
+      const domainsMatch = url.pathname.match(/^[/]api[/]workspaces[/]([a-zA-Z0-9_-]+)[/]websites[/]([a-zA-Z0-9_-]+)[/]domains(?:[/]([a-zA-Z0-9_-]+)(?:[/](verify))?)?$/);
       if (domainsMatch) {
         const [, tenantId, websiteId, domainId, verifyAction] = domainsMatch;
         const membership = await getMembership(env.DB, tenantId, identity.userId);
