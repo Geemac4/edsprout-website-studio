@@ -36,7 +36,7 @@ Official Cloudflare references:
 - Domain-management actions require an owner/admin permission check. Editors and viewers cannot connect or remove domains.
 - Never trust a browser-supplied tenant or website ID without checking membership.
 - Never route a request to a website using an unverified or inactive hostname.
-- Reject unknown hostnames rather than falling back to another tenant's website.
+- Reject unknown hostnames rather than falling back to another tenant's website or the EdSprout dashboard.
 - Verification tokens are random, short-lived at the workflow layer, and stored only as hashes. DNS instructions are returned only to an authorized user.
 - Provider API credentials remain Cloudflare Worker secrets and are never exposed to the browser.
 - Domain deletion and provider cleanup must be retryable and audited.
