@@ -7,13 +7,16 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
 assert {"tenant_id", "website_id", "content_key", "content_json", "updated_by"} <= cols
 website_cols = {row[1] for row in db.execute("PRAGMA table_info(websites)")}
 assert "last_write_id" in website_cols
+
+invite_cols = {row[1] for row in db.execute("PRAGMA table_info(membership_invitations)")}
+assert {"tenant_id", "email_normalized", "role", "token_hash", "expires_at", "accepted_at", "revoked_at"} <= invite_cols
 
 db.execute("INSERT INTO tenants (id,name,slug) VALUES ('tenant-a','Client A','client-a'),('tenant-b','Client B','client-b')")
 db.execute("INSERT INTO users (id,identity_subject,email,display_name) VALUES ('user-a','identity-a','a@example.test','A'),('operator-a','identity-operator','operator@example.test','Operator')")
@@ -44,4 +47,11 @@ try:
 except sqlite3.IntegrityError:
     pass
 
-print("Schema, platform-operator separation and tenant-isolation checks passed.")
+db.execute("INSERT INTO membership_invitations (id, tenant_id, email_normalized, role, token_hash, invited_by, expires_at) VALUES ('invite-a','tenant-a','editor@example.test','editor','hash-a','operator-a','2027-01-01T00:00:00Z')")
+try:
+    db.execute("INSERT INTO membership_invitations (id, tenant_id, email_normalized, role, token_hash, invited_by, expires_at) VALUES ('invite-b','tenant-a','owner@example.test','owner','hash-b','operator-a','2027-01-01T00:00:00Z')")
+    raise AssertionError("Owner role invitation was accepted")
+except sqlite3.IntegrityError:
+    pass
+
+print("Schema, platform-operator separation, invitation constraints and tenant-isolation checks passed.")
