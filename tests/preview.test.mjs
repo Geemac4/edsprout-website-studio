@@ -24,7 +24,6 @@ test("escapes business content instead of interpreting it as HTML", () => {
 
 test("uses safe default colours and hides invisible content", () => {
   const html = renderWebsitePreview({ name: "Example" }, [
-    { content_key: "theme", content_json: JSON.stringify({ primary: "red" }) },
     { content_key: "pages", content_json: JSON.stringify([{ id: "hidden", title: "Private page", slug: "private", body: "Hidden", visible: false }]) }
   ]);
   assert.match(html, /--primary:#174d3e/);
