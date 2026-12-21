@@ -2,39 +2,67 @@
 
 EdSprout-controlled multi-client website management platform.
 
-**Status: foundation stage. Not production-ready.** The repository includes a responsive dashboard shell, tenant-scoped workspace and website APIs, a separate platform-operator permission model, initial workspace provisioning API, D1 schema migrations and automated security checks. Live authentication, persistent browser-based content editing, media uploads and publishing are not yet enabled.
+**Status: pre-deployment foundation. Not production-ready.** The repository now contains the tenant-aware application, Better Auth integration, owner-managed client onboarding, content and media editors, private previews, immutable releases, rollback, custom-domain verification and a Cloudflare for SaaS provider adapter. Automated tests cover the main authorization and publishing boundaries.
+
+No production D1 database, R2 bucket, Cloudflare SaaS zone, API token, verified email sender or public platform hostname has been connected. Do not deploy the placeholder resource IDs in wrangler.toml.
 
 ## Product principles
+
 - One central EdSprout platform serving independent client workspaces.
-- Every client-owned record is scoped to a tenant on the server.
-- A client can access only websites and content covered by their membership.
+- Each client's content, users, media and website records are scoped on the server.
+- Workspace owner/admin/editor/viewer roles have separate capabilities.
 - Platform administration is a separate global privilege, not a client workspace role.
-- Concurrent edits use version checks to prevent silent overwrites.
-- Authentication and authorization fail closed. No demo credentials or hard-coded secrets.
-- Client websites remain separate deployments from the management application.
+- Clients can edit business information, pages, products/services, brand colours and media.
+- Draft preview is private. A release is immutable and must pass image and render checks before activation.
+- Owners/admins can restore a previously published release.
+- Public custom domains are served only after domain ownership, Cloudflare hostname activation, certificate activation and DNS routing are verified.
+- The original R2 media bucket remains private.
+
+## Current application features
+
+- Better Auth email/password authentication, email verification and password recovery.
+- Staff-controlled client/workspace provisioning. Public self-registration is disabled.
+- Tenant-scoped workspace and website APIs.
+- Business information, pages, products/services and theme editors.
+- Private media upload and library, with release-aware object retention.
+- Private website preview with responsive navigation and social icons.
+- Immutable numbered releases, owner/admin activation and rollback.
+- Custom domain entry, seven-day DNS TXT ownership challenges and Cloudflare for SaaS hostname provisioning adapter.
+- Public hostname renderer and release-scoped media delivery.
+- GitHub Actions tests and SQLite migration checks.
 
 ## Planned infrastructure
-- Cloudflare Workers: API and application runtime.
-- Cloudflare D1: tenant-aware relational data.
-- Cloudflare R2: media storage.
-- Better Auth: planned self-hosted identity, subject to exact-version schema generation and integration tests.
-- Transactional email provider: required for verification and password recovery.
-- Cloudflare Pages initially: independent client website deployments.
+
+- Cloudflare Workers: dashboard, API and shared public website renderer.
+- Cloudflare D1: application, authentication, tenant and release data.
+- Cloudflare R2: private image storage.
+- Cloudflare for SaaS: customer custom hostnames and certificate lifecycle.
+- Better Auth: self-hosted identity in the Worker.
+- Resend: verification, password recovery and invitation email delivery.
+- EdSprout-owned base domain: dashboard hostname and optional customer subdomains.
 
 ## Repository layout
-- `public/`: responsive workspace dashboard.
-- `migrations/`: D1 schema migrations.
-- `src/`: Worker API and security boundaries.
-- `docs/`: architecture, security and API decisions.
-- `tests/`: automated checks.
 
-## Development sequence
-1. [In progress] Tenant-aware schema, API boundaries, dashboard and platform administration foundation.
-2. Integrate authentication and secure first-operator bootstrap.
-3. [In progress] Invitation schema and secure token primitives; complete delivery, acceptance and member management after authentication and email are configured.
-4. Complete authenticated content editing, audit history and media authorization.
-5. Add isolated website publishing and rollback.
-6. Provision Cloudflare resources only after the account owner authorizes the connection.
+- public/: responsive website-management dashboard.
+- src/: Worker routes, authorization, authentication, content, media, release and domain services.
+- migrations/: ordered D1 schema migrations.
+- docs/: architecture, security, API and deployment runbooks.
+- tests/: automated unit, integration-boundary and schema checks.
+- wrangler.toml: Cloudflare Worker configuration template with intentionally unconfigured resource IDs.
 
-## Security
-Never commit passwords, API tokens, private keys, production customer data or Cloudflare secrets. Store deployment credentials in platform secret storage.
+## Deployment sequence
+
+1. Complete the pre-deployment review and CI checks.
+2. Confirm the EdSprout-owned domain that will host the dashboard and customer subdomains.
+3. Create Cloudflare D1 and private R2 resources.
+4. Configure the Cloudflare SaaS zone, fallback origin and customer CNAME target.
+5. Configure Worker variables and secrets, then deploy a staging environment.
+6. Run authentication, email, onboarding, media, publishing, rollback and custom-domain end-to-end tests with synthetic data.
+7. Bootstrap the first EdSprout platform operator through the controlled procedure in docs/platform-operator-bootstrap.md.
+8. Only after staging passes, approve the first real business test.
+
+Cloudflare has not been connected. The owner will be told explicitly when the project is ready for that setup.
+
+## Security rules
+
+Never commit passwords, API tokens, private keys, production customer data or Cloudflare secrets. Use Cloudflare Worker secrets for sensitive credentials. Do not use real client data during development or testing.
