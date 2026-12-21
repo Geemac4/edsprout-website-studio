@@ -20,6 +20,9 @@ test("domain dashboard uses authenticated tenant-scoped routes and owner/admin c
   assert.match(script, /\/verify/);
   assert.match(script, /method: "DELETE"/);
   assert.match(script, /showDomainInstructions\(data\.dnsRecord\)/);
+  assert.match(script, /"provision" : "refresh"/);
+  assert.match(script, /providerValidationRecords/);
+  assert.match(script, /providerOwnershipVerification/);
 });
 
 test("domain instructions and list have responsive mobile styling", () => {
