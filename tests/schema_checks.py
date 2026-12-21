@@ -7,7 +7,7 @@ for migration in sorted(Path("migrations").glob("*.sql")):
     db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets"}
+expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events", "platform_operators", "membership_invitations", "media_assets", "auth_users", "auth_sessions", "auth_accounts", "auth_verifications"}
 assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
@@ -72,5 +72,26 @@ for mime, size in [("image/svg+xml", 100), ("image/png", 5242881)]:
         raise AssertionError("Invalid media metadata was accepted")
     except sqlite3.IntegrityError:
         pass
+
+
+# Better Auth's generated core schema is installed under EdSprout-specific names.
+auth_user_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_users)")}
+assert {"id", "name", "email", "emailVerified", "image", "createdAt", "updatedAt"} <= auth_user_cols
+auth_session_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_sessions)")}
+assert {"id", "userId", "token", "expiresAt", "ipAddress", "userAgent"} <= auth_session_cols
+auth_account_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_accounts)")}
+assert {"id", "userId", "accountId", "providerId", "password"} <= auth_account_cols
+auth_verification_cols = {row[1] for row in db.execute("PRAGMA table_info(auth_verifications)")}
+assert {"id", "identifier", "value", "expiresAt"} <= auth_verification_cols
+
+db.execute("INSERT INTO auth_users (id,name,email,emailVerified,createdAt,updatedAt) VALUES ('auth-a','Client A','a@example.test',1,'2026-12-21','2026-12-21')")
+db.execute("INSERT INTO auth_sessions (id,expiresAt,token,createdAt,updatedAt,userId) VALUES ('session-a','2027-01-01','token-a','2026-12-21','2026-12-21','auth-a')")
+db.execute("INSERT INTO auth_accounts (id,accountId,providerId,userId,password,createdAt,updatedAt) VALUES ('account-a','auth-a','credential','auth-a','hashed-password','2026-12-21','2026-12-21')")
+db.execute("INSERT INTO auth_verifications (id,identifier,value,expiresAt,createdAt,updatedAt) VALUES ('verify-a','a@example.test','hashed-token','2027-01-01','2026-12-21','2026-12-21')")
+try:
+    db.execute("INSERT INTO auth_sessions (id,expiresAt,token,createdAt,updatedAt,userId) VALUES ('orphan-session','2027-01-01','token-orphan','2026-12-21','2026-12-21','missing-auth-user')")
+    raise AssertionError("Orphan Better Auth session was accepted")
+except sqlite3.IntegrityError:
+    pass
 
 print("Media tenant isolation and storage metadata constraints passed.")
