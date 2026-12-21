@@ -78,13 +78,17 @@ Before production:
 
 Do not use real client information during staging.
 
-## 7. Production approval gate
+## 7. Backup and recovery
+
+Follow [the backup and recovery plan](backup-and-recovery.md). Verify D1 Time Travel support and retention on the actual database, configure an independent private R2 media copy, and complete both database and media restore drills in staging. Provider durability alone is not an independent backup. Do not mark this gate complete based on documentation alone.
+
+## 8. Production approval gate
 
 Production setup requires all of the following:
 - A confirmed EdSprout-owned platform domain.
 - Successful staging end-to-end tests.
 - Verified transactional email.
-- Backups and a recovery procedure for D1 and R2.
+- Configured and rehearsed D1 and R2 backup/recovery, with a recorded successful restore drill.
 - Rate limits, monitoring and security review.
 - First platform operator bootstrapped through `docs/platform-operator-bootstrap.md`.
 - Explicit approval before the first real business is onboarded.
