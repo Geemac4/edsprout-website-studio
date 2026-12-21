@@ -69,7 +69,7 @@ test("verifies the exact DNS token and advances only to pending provider setup",
       return { bind(...args) {
         return {
           first: async () => sql.includes("verification_token_hash")
-            ? { id: "domain-a", hostname: "www.example.com", status: "pending_verification", verification_token_hash: tokenHash }
+            ? { id: "domain-a", hostname: "www.example.com", status: "pending_verification", verification_token_hash: tokenHash, verification_expires_at: new Date(Date.now() + 3600000).toISOString() }
             : null,
           sql, args
         };
@@ -96,7 +96,7 @@ test("does not advance when the DNS TXT value is wrong", async () => {
     prepare(sql) {
       return { bind() { return { first: async () => ({
         id: "domain-a", hostname: "www.example.com", status: "pending_verification",
-        verification_token_hash: await sha256("c".repeat(64))
+        verification_token_hash: await sha256("c".repeat(64)), verification_expires_at: new Date(Date.now() + 3600000).toISOString()
       }) }; }};
     },
     batch: async () => { throw new Error("must not update"); }
