@@ -136,3 +136,15 @@ There are two independent checks on administrative requests:
 The Better Auth role is therefore not a substitute for EdSprout's operator directory, and a tenant owner/admin/editor role never grants platform-wide account administration. Tests cover both the denied non-operator path and the allowed platform-operator gate.
 
 The first operator still needs a controlled bootstrap procedure after D1 is provisioned. The staff-only account creation capability is a foundation, not a complete onboarding workflow: the next implementation must safely create the matching EdSprout user record, workspace, owner membership and draft website, then deliver a verified account setup flow without exposing temporary credentials or leaving partially provisioned access.
+
+
+### Client password recovery interface
+
+The dashboard sign-in panel now includes a password-recovery flow using Better Auth's standard endpoints:
+
+- `POST /api/auth/request-password-reset` requests a reset email and uses an EdSprout-owned callback URL.
+- The callback returns to the dashboard with a one-time token. The dashboard displays a reset form and submits `POST /api/auth/reset-password`.
+- The form requires a 12-character minimum, checks that both password entries match, and removes the reset token from the visible address after a successful reset.
+- The request confirmation uses the same wording regardless of whether an account exists, preserving Better Auth's email-enumeration protection.
+
+This is a frontend integration only. It will not send messages until the D1 database, Worker secrets, Resend sender and production base URL are configured. The reset callback is currently rooted at the dashboard URL; it must be included in the production origin and end-to-end tested before real onboarding.
