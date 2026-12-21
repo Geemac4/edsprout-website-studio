@@ -1,36 +1,58 @@
-# Release snapshots and publication safety
+# Website releases, public delivery and rollback safety
 
-A website's editable content is a draft. Preparing a release copies the validated content into a numbered immutable snapshot. This creates a stable version for review, deployment, rollback and audit history even while the owner continues editing the draft.
+EdSprout uses one shared website-rendering Worker rather than creating a separate hosting project for every client. A website's editable content is a draft. Preparing a release creates an immutable numbered snapshot and captures the exact media objects referenced by that snapshot. Activating a release switches the website's active version in D1.
 
-## Safety rules
+This keeps each client's content and media scoped to its tenant while allowing EdSprout to operate one controlled platform.
+
+## Release preparation
 
 - Only an active workspace owner, admin or editor may prepare a release.
 - Any active workspace member may view that website's release history.
-- The caller must submit the content version they currently have open. A stale version is rejected.
-- The snapshot is assembled from the website's tenant-scoped D1 content rows, never from browser-supplied content.
-- The snapshot is validated using the same content schema as ordinary edits and is limited to 1 MB.
-- Each release has a website-local release number.
-- Snapshot fields cannot be modified after creation and release history cannot be deleted through ordinary SQL operations.
-- Every prepared release creates an audit event.
-- The dashboard clearly labels prepared releases as private and not public.
-- Preparing a release does not make it public. Deployment and public traffic switching are a separate stage.
+- The caller must submit the content version currently open. Stale versions are rejected.
+- The snapshot is assembled from tenant-scoped D1 content, never from browser-supplied content.
+- Content is validated using the normal website content schema and limited to 1 MB.
+- Selected logo, hero, gallery and product images are captured in an immutable release media manifest.
+- Every referenced image must still be active in that website's media library when the release is prepared.
+- Release snapshots and media manifests cannot be edited or deleted through ordinary SQL operations.
+- Every prepare and activation action creates an audit event.
+
+## Public delivery model
+
+- Public website HTML is rendered by the shared EdSprout Worker from the active immutable release snapshot.
+- Public media URLs contain a release ID and asset ID. The public media handler serves an image only when the manifest belongs to the currently active release for a published website.
+- The original R2 bucket remains private. There is no public bucket URL.
+- If a client removes an image from their editable media library after a release has captured it, EdSprout retains the underlying object so the active site and older rollback releases continue working.
+- Public hostname lookup requires an active, certificate-ready custom-domain record, an active tenant, a published website and an active release. Unknown hostnames do not resolve to another client's site.
+- HTML is cached briefly. Release media is immutable and can be cached for a long period.
+
+## Activation safeguards
+
+- Only workspace owners and administrators can activate a prepared release.
+- Before activation, the Worker checks the release manifest, verifies every referenced object exists in private R2, and runs the same website renderer used for public pages.
+- The active release pointer, release statuses and audit record are changed in one D1 batch. A release is not activated if the guarded pointer update fails.
+- The previous active release is marked superseded, not deleted. Its immutable snapshot and media manifest remain available for a later rollback.
+- Activation does not by itself create a public address. A verified hostname must also be connected.
 
 ## Implemented
 
-- Migration `0009_website_releases.sql` creates immutable release snapshots and release history.
-- `src/publishing.js` validates saved content, prepares numbered snapshots and lists release history.
-- `GET /api/workspaces/{tenantId}/websites/{websiteId}/releases` returns only that member's website release history.
-- `POST /api/workspaces/{tenantId}/websites/{websiteId}/releases` prepares a snapshot for owners, admins and editors. It checks the submitted content version and returns `public: false`.
-- The website editor displays release history and a **Prepare release** action. Viewers can inspect history but cannot prepare a release.
-- Automated tests cover snapshot correctness, invalid content, stale versions, audit creation, workspace access and role restrictions.
+- migrations/0009_website_releases.sql: immutable content snapshots and release history.
+- migrations/0010_website_release_assets.sql: immutable media manifests.
+- src/publishing.js: snapshot preparation, asset capture, release history and guarded activation.
+- src/public-site.js: public custom-hostname rendering and active-release media delivery.
+- src/preview.js: shared renderer for private previews and public releases.
+- src/media-api.js: protects the private media library and retains objects referenced by release history.
+- src/worker.js: public routes run before the dashboard fallback; release activation remains behind authenticated workspace membership.
+- Dashboard: owners/admins can activate prepared releases; editors can prepare but cannot activate; viewers can only inspect history.
+- Automated tests cover release snapshots, media manifests, missing-image safeguards, public host resolution, public media isolation and schema immutability.
 
-## Not yet implemented
+## Still required before a real business goes live
 
-- A production deployment adapter that safely stores a release's public assets and confirms the deployment is available.
-- Public media delivery. Current media URLs require an authenticated workspace session, so they must not be copied unchanged into a public website.
-- A public hostname resolver that maps a verified domain or EdSprout subdomain to exactly one active website release.
-- Atomic activation only after deployment verification.
-- Rollback to a previously deployed release, including its associated public media.
-- A public website renderer and end-to-end checks for mobile layouts, links, forms, metadata and security headers.
+- Cloudflare D1 and private R2 resources must be created and configured.
+- Cloudflare for SaaS must be connected to a zone controlled by EdSprout.
+- DNS ownership verification and custom-hostname provisioning workflows must be completed and tested.
+- An EdSprout-provided subdomain routing option still needs to be implemented.
+- A rollback action needs to be added to the dashboard. The data model retains the prior release, but the user-facing rollback action is not yet present.
+- End-to-end tests must run against a deployed Worker, D1, R2 and real test hostname.
+- Authentication, email delivery, security headers, rate limits, backup and operational monitoring must be verified in the deployed environment.
 
-Do not describe a prepared release as a published website. Do not connect Cloudflare or use real client information until the deployment, media and hostname architecture is implemented and tested.
+Do not use real client information or connect Cloudflare until the remaining provisioning and end-to-end checks are ready. A prepared or activated release is not proof that a public hostname is already working.
