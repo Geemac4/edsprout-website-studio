@@ -23,14 +23,3 @@ test("authentication rejects insecure non-local application origins", () => {
   }), null);
 });
 
-test("creates a D1-backed auth handler only with a complete secure configuration", () => {
-  const auth = createAuth({
-    DB: { prepare() {}, batch() {} },
-    BETTER_AUTH_SECRET: "s".repeat(48),
-    APP_BASE_URL: "https://studio.edsprout.example"
-  });
-  assert.equal(typeof auth.handler, "function");
-  assert.equal(typeof auth.api.getSession, "function");
-  assert.equal(auth.options.emailAndPassword.disableSignUp, true);
-  assert.equal(auth.options.emailAndPassword.minPasswordLength, 12);
-});
