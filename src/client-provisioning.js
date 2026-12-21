@@ -31,7 +31,7 @@ function makeUnsharedPassword() {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-async function findOrCreateAuthUser(db, auth, email, displayName) {
+async function findOrCreateAuthUser(db, auth, email, displayName, requestHeaders) {
   // Direct D1 lookup also makes retries safe if Better Auth created the login
   // but the EdSprout application records were not committed on the first try.
   const existing = await db.prepare(
@@ -41,6 +41,7 @@ async function findOrCreateAuthUser(db, auth, email, displayName) {
   if (existing) return existing;
 
   const created = await auth.api.createUser({
+    headers: requestHeaders,
     body: {
       email,
       name: displayName,
@@ -55,7 +56,7 @@ async function findOrCreateAuthUser(db, auth, email, displayName) {
   return user;
 }
 
-export async function provisionClientWorkspace(db, auth, input, operatorUserId, appBaseUrl) {
+export async function provisionClientWorkspace(db, auth, input, operatorUserId, appBaseUrl, requestHeaders) {
   const validated = validateClientProvisioningInput(input);
   if (validated.error) return { status: 400, body: { error: "INVALID_INPUT", message: validated.error } };
   if (!db || !auth?.api || typeof auth.api.createUser !== "function" ||
@@ -80,7 +81,7 @@ export async function provisionClientWorkspace(db, auth, input, operatorUserId, 
 
   let authUser;
   try {
-    authUser = await findOrCreateAuthUser(db, auth, data.email, data.displayName);
+    authUser = await findOrCreateAuthUser(db, auth, data.email, data.displayName, requestHeaders);
   } catch (error) {
     // Do not disclose Better Auth internals or provider/database messages.
     console.error("EdSprout client identity provisioning failed.");
