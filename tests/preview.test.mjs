@@ -29,3 +29,22 @@ test("uses safe default colours and hides invisible content", () => {
   assert.match(html, /--primary:#174d3e/);
   assert.doesNotMatch(html, /Private page|Hidden/);
 });
+
+test("shows mission and vision and builds private same-origin media links", () => {
+  const html = renderWebsitePreview({ name: "Example" }, [
+    { content_key: "site", content_json: JSON.stringify({
+      businessName: "Example", vision: "A brighter future", mission: "Serve our community",
+      logoAssetId: "logo-asset", heroAssetId: "hero-asset", galleryAssetIds: ["gallery-1"]
+    }) },
+    { content_key: "products", content_json: JSON.stringify([{ id: "p1", name: "Fresh Bread", imageAssetId: "product-image" }]) }
+  ], { tenantId: "tenant-1", websiteId: "website-1" });
+  assert.match(html, /Our vision/);
+  assert.match(html, /A brighter future/);
+  assert.match(html, /Our mission/);
+  assert.match(html, /Serve our community/);
+  assert.match(html, /media\/logo-asset/);
+  assert.match(html, /media\/hero-asset/);
+  assert.match(html, /media\/gallery-1/);
+  assert.match(html, /media\/product-image/);
+  assert.match(html, /img-src 'self'/);
+});
