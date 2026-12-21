@@ -16,6 +16,7 @@ No production D1 database, R2 bucket, Cloudflare SaaS zone, API token, verified 
 - Draft preview is private. A release is immutable and must pass image and render checks before activation.
 - Owners/admins can restore a previously published release.
 - Public custom domains are served only after domain ownership, Cloudflare hostname activation, certificate activation and DNS routing are verified.
+- EdSprout-provided website addresses use one shared wildcard host and are enabled only after its DNS and TLS routing are verified.
 - The original R2 media bucket remains private.
 
 ## Current application features
@@ -27,7 +28,8 @@ No production D1 database, R2 bucket, Cloudflare SaaS zone, API token, verified 
 - Private media upload and library, with release-aware object retention.
 - Private website preview with responsive navigation and social icons.
 - Immutable numbered releases, owner/admin activation and rollback.
-- Custom domain entry, seven-day DNS TXT ownership challenges and Cloudflare for SaaS hostname provisioning adapter.
+- Custom domain entry, seven-day DNS TXT ownership challenges, Cloudflare for SaaS provisioning and retryable provider cleanup.
+- Optional EdSprout-provided website addresses with tenant-scoped allocation and database-enforced hostname uniqueness.
 - Public hostname renderer and release-scoped media delivery.
 - GitHub Actions tests and SQLite migration checks.
 
