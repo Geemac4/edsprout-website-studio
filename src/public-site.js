@@ -1,7 +1,7 @@
 import { errorResponse } from "./http.js";
 import { renderWebsitePreview } from "./preview.js";
 
-const HOST_PATTERN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/;
+const HOST_PATTERN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}$/;
 
 function publicHeaders(contentType, cacheControl) {
   return new Headers({
@@ -16,7 +16,7 @@ function publicHeaders(contentType, cacheControl) {
 export async function servePublicWebsite(request, env) {
   if (!env.DB || request.method !== "GET") return null;
   const url = new URL(request.url);
-  const hostname = url.hostname.toLowerCase().replace(/\\.$/, "");
+  const hostname = url.hostname.toLowerCase().replace(/[.]$/, "");
   if (!HOST_PATTERN.test(hostname)) return null;
 
   const row = await env.DB.prepare(
