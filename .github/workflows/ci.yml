@@ -19,6 +19,13 @@ jobs:
           python-version: "3.12"
       - name: Install pinned dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Preserve generated dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Test access and identity boundaries
         run: npm run test:node
       - name: Validate database schema
