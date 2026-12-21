@@ -36,3 +36,18 @@ test("keeps a bounded content payload", () => {
     id: String(i), title: "Page", slug: "page-" + i, body: ""
   })))]), /up to 30/);
 });
+
+test("accepts media asset references for site branding, gallery and products", () => {
+  const problem = validateContentItems([
+    { key: "site", value: JSON.stringify({ businessName: "Example", logoAssetId: "logo-1", heroAssetId: "hero-1", galleryAssetIds: ["gallery-1"] }) },
+    { key: "products", value: JSON.stringify([{ id: "p1", name: "Bread", imageAssetId: "product-1" }]) }
+  ]);
+  assert.equal(problem, null);
+});
+
+test("rejects oversized media reference galleries", () => {
+  const problem = validateContentItems([
+    { key: "site", value: JSON.stringify({ galleryAssetIds: Array.from({ length: 31 }, (_, index) => String(index)) }) }
+  ]);
+  assert.match(problem, /Gallery images/);
+});
