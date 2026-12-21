@@ -1,4 +1,5 @@
 import { validateContentItems } from "./content-schema.js";
+import { renderWebsitePreview } from "./preview.js";
 
 const MAX_SNAPSHOT_BYTES = 1_000_000;
 
@@ -110,4 +111,73 @@ export async function listWebsiteReleases(db, tenantId, websiteId) {
     createdAt: row.created_at,
     activatedAt: row.activated_at
   }));
+}
+
+
+// Activates only a prepared release whose HTML can be rendered and whose
+// immutable media manifest still points to objects present in private R2.
+export async function activateWebsiteRelease(db, media, input) {
+  const { tenantId, websiteId, releaseId, userId } = input ?? {};
+  if (![tenantId, websiteId, releaseId, userId].every(value => typeof value === "string" && value.length > 0)) {
+    throw Object.assign(new Error("A website and prepared release are required."), { status: 400, code: "INVALID_INPUT" });
+  }
+
+  const row = await db.prepare(
+    "SELECT r.id, r.release_number, r.content_version, r.snapshot_json, r.status, w.current_release_id, w.name FROM website_releases r JOIN websites w ON w.tenant_id = r.tenant_id AND w.id = r.website_id WHERE r.tenant_id = ? AND r.website_id = ? AND r.id = ?"
+  ).bind(tenantId, websiteId, releaseId).first();
+  if (!row) throw Object.assign(new Error("Release not found."), { status: 404, code: "RELEASE_NOT_FOUND" });
+  if (row.status === "active" && row.current_release_id === releaseId) {
+    return { releaseId, releaseNumber: row.release_number, status: "active", alreadyActive: true };
+  }
+  if (row.status !== "prepared") {
+    throw Object.assign(new Error("Only a prepared release can be activated."), { status: 409, code: "RELEASE_NOT_PREPARED" });
+  }
+
+  let snapshot;
+  try { snapshot = JSON.parse(row.snapshot_json); }
+  catch { throw Object.assign(new Error("The saved release cannot be read."), { status: 409, code: "INVALID_RELEASE_SNAPSHOT" }); }
+  const assetIds = collectReleaseAssetIds(snapshot);
+  const manifestRows = await db.prepare(
+    "SELECT asset_id, storage_key FROM website_release_assets WHERE tenant_id = ? AND website_id = ? AND release_id = ? ORDER BY asset_id"
+  ).bind(tenantId, websiteId, releaseId).all();
+  const manifest = manifestRows.results ?? [];
+  if (manifest.length !== assetIds.length || assetIds.some(id => !manifest.some(asset => asset.asset_id === id))) {
+    throw Object.assign(new Error("The release image manifest is incomplete. Prepare a new release before publishing."), { status: 409, code: "RELEASE_ASSET_MANIFEST_INVALID" });
+  }
+  if (manifest.length) {
+    if (!media || typeof media.head !== "function") {
+      throw Object.assign(new Error("Image storage is not connected, so this release cannot be published yet."), { status: 503, code: "MEDIA_NOT_CONFIGURED" });
+    }
+    for (const asset of manifest) {
+      const object = await media.head(asset.storage_key);
+      if (!object) throw Object.assign(new Error("An image in this release is no longer available. Prepare a new release with the missing image replaced."), { status: 409, code: "RELEASE_ASSET_MISSING" });
+    }
+  }
+
+  const contentRows = Object.entries(snapshot).map(([content_key, value]) => ({ content_key, content_json: JSON.stringify(value) }));
+  try {
+    renderWebsitePreview({ id: websiteId, name: row.name }, contentRows, { publicReleaseId: releaseId });
+  } catch {
+    throw Object.assign(new Error("This release failed its website-render check and was not published."), { status: 409, code: "RELEASE_RENDER_FAILED" });
+  }
+
+  const now = new Date().toISOString();
+  const results = await db.batch([
+    db.prepare(
+      "UPDATE websites SET current_release_id = ?, status = 'published', updated_at = ? WHERE tenant_id = ? AND id = ? AND EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'prepared')"
+    ).bind(releaseId, now, tenantId, websiteId, releaseId, tenantId, websiteId),
+    db.prepare(
+      "UPDATE website_releases SET status = 'superseded' WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND id <> ? AND EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND current_release_id = ?)"
+    ).bind(tenantId, websiteId, releaseId, tenantId, websiteId, releaseId),
+    db.prepare(
+      "UPDATE website_releases SET status = 'active', activated_at = ? WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'prepared' AND EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND current_release_id = ?)"
+    ).bind(now, releaseId, tenantId, websiteId, tenantId, websiteId, releaseId),
+    db.prepare(
+      "INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'release.activated', 'website_release', ?, ? WHERE EXISTS (SELECT 1 FROM website_releases WHERE id = ? AND tenant_id = ? AND website_id = ? AND status = 'active')"
+    ).bind(crypto.randomUUID(), tenantId, userId, releaseId, JSON.stringify({ releaseNumber: row.release_number, contentVersion: row.content_version }), releaseId, tenantId, websiteId)
+  ]);
+  if (results.some(result => !result.success) || results[0]?.meta?.changes !== 1 || results[2]?.meta?.changes !== 1 || results[3]?.meta?.changes !== 1) {
+    throw Object.assign(new Error("The release could not be activated. Refresh the release history and try again."), { status: 409, code: "RELEASE_ACTIVATION_FAILED" });
+  }
+  return { releaseId, releaseNumber: row.release_number, status: "active", activatedAt: now };
 }
