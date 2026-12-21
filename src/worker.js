@@ -97,8 +97,8 @@ export default {
           ...body.content.map(item => env.DB.prepare(
             "INSERT INTO site_content (tenant_id, website_id, content_key, content_json, updated_by, updated_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND last_write_id = ?) ON CONFLICT(tenant_id, website_id, content_key) DO UPDATE SET content_json=excluded.content_json, updated_by=excluded.updated_by, updated_at=excluded.updated_at"
           ).bind(tenantId, websiteId, item.key, item.value, identity.userId, now, tenantId, websiteId, writeId)),
-          env.DB.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'content.updated', 'website', ?, ? WHERE changes() = 1")
-            .bind(crypto.randomUUID(), tenantId, identity.userId, websiteId, JSON.stringify({ keys: body.content.map(x => x.key), version: nextVersion }))
+          env.DB.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'content.updated', 'website', ?, ? WHERE EXISTS (SELECT 1 FROM websites WHERE tenant_id = ? AND id = ? AND last_write_id = ?)")
+            .bind(crypto.randomUUID(), tenantId, identity.userId, websiteId, JSON.stringify({ keys: body.content.map(x => x.key), version: nextVersion }), tenantId, websiteId, writeId)
         ];
         const results = await env.DB.batch(statements);
         const versionUpdate = results[0];
