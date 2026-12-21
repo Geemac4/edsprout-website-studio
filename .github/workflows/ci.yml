@@ -22,11 +22,15 @@ jobs:
           python-version: "3.12"
       - name: Install pinned dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Generate Better Auth schema with the pinned release
+        run: npm run auth:generate-schema
       - name: Preserve generated dependency lockfile
         uses: actions/upload-artifact@v4
         with:
           name: npm-package-lock
-          path: package-lock.json
+          path: |
+            package-lock.json
+            better-auth-schema.sql
           if-no-files-found: error
           retention-days: 7
       - name: Test access and identity boundaries
