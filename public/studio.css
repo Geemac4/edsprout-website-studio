@@ -65,3 +65,27 @@
 .release-item strong{color:var(--ink)}
 .release-item span,.release-item time{color:var(--muted)}
 @media(max-width:640px){.release-panel .subsection-heading{align-items:flex-start;flex-direction:column}.release-item{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+.domain-panel{margin-top:18px}
+.domain-add-form{display:grid;gap:8px;margin:15px 0 18px}
+.domain-add-form[hidden]{display:none}
+.domain-add-form>label,.domain-instructions label{font-size:11px;font-weight:750;color:#405b49}
+.domain-add-row{display:flex;gap:9px}
+.domain-add-row input,.domain-instructions input,.domain-instructions textarea{min-width:0;width:100%;border:1px solid #dfe7df;border-radius:8px;padding:11px 12px;font:inherit;font-size:12px;color:#243b30;background:#fff}
+.domain-add-row input:focus,.domain-instructions input:focus,.domain-instructions textarea:focus{outline:2px solid #c99a45;outline-offset:1px}
+.domain-add-row .primary-button{white-space:nowrap}
+.domain-instructions{display:grid;gap:8px;margin:15px 0;padding:15px;background:#f7faf6;border:1px solid #dce8dc;border-radius:10px}
+.domain-instructions[hidden]{display:none}
+.domain-instructions strong{font-size:12px;color:#2c563e}
+.domain-instructions p{font-size:11px;line-height:1.55;color:#748278;margin:0 0 4px}
+.domain-instructions textarea{resize:vertical;overflow-wrap:anywhere}
+.domain-instructions button{justify-self:start}
+.domain-list{display:grid;gap:8px;margin-top:12px}
+.domain-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:9px}
+.domain-item>div:first-child{display:grid;gap:5px;min-width:0}
+.domain-item strong{font-size:12px;color:#284b38;overflow-wrap:anywhere}
+.domain-item span{font-size:10px;color:#829087}
+.domain-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.domain-actions .secondary-button{padding:8px 10px}
+@media(max-width:640px){.domain-add-row{align-items:stretch;flex-direction:column}.domain-add-row .primary-button{width:100%}.domain-item{align-items:flex-start;flex-direction:column}.domain-actions{width:100%;justify-content:space-between}}
