@@ -692,6 +692,12 @@ function renderProducts(products) {
       option.textContent = asset.name || "Uploaded image";
       imageSelect.append(option);
     }
+    if (product.imageAssetId && !mediaAssets.some(asset => asset.id === product.imageAssetId)) {
+      const savedOption = document.createElement("option");
+      savedOption.value = product.imageAssetId;
+      savedOption.textContent = "Previously selected image (not currently available)";
+      imageSelect.append(savedOption);
+    }
     imageSelect.value = product.imageAssetId || "";
     imageLabel.append(imageSelect);
     const visibleLabel = document.createElement("label");
@@ -722,7 +728,8 @@ function readProductsFromForm() {
       description: get("description").value.trim(),
       visible: get("visible").checked
     };
-    const imageAssetId = get("imageAssetId")?.value || card.dataset.imageAssetId || "";
+    const imageSelect = get("imageAssetId");
+    const imageAssetId = imageSelect ? imageSelect.value : (card.dataset.imageAssetId || "");
     if (imageAssetId) item.imageAssetId = imageAssetId;
     if (priceText !== "") item.price = Number(priceText);
     return item;
