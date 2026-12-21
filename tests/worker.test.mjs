@@ -157,3 +157,24 @@ test("Better Auth admin routes pass the EdSprout platform-operator gate", async 
   assert.equal(response.status, 200);
   assert.equal(fixture.wasAdminHandlerCalled(), true);
 });
+
+
+test("client onboarding route is hidden from authenticated non-operators", async () => {
+  const fixture = platformAdminGateEnv(false);
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/platform/clients", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        displayName: "Client",
+        email: "client@example.test",
+        workspaceName: "Client Workspace",
+        workspaceSlug: "client-workspace",
+        websiteName: "Client Website",
+        websiteSlug: "client-site"
+      })
+    }),
+    fixture.env
+  );
+  assert.equal(response.status, 404);
+});
