@@ -3,7 +3,8 @@ from pathlib import Path
 
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys = ON")
-db.executescript(Path("migrations/0001_initial_schema.sql").read_text())
+for migration in sorted(Path("migrations").glob("*.sql")):
+    db.executescript(migration.read_text())
 
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 expected = {"tenants", "users", "memberships", "websites", "site_content", "audit_events"}
@@ -11,6 +12,8 @@ assert expected <= tables
 
 cols = {row[1] for row in db.execute("PRAGMA table_info(site_content)")}
 assert {"tenant_id", "website_id", "content_key", "content_json", "updated_by"} <= cols
+website_cols = {row[1] for row in db.execute("PRAGMA table_info(websites)")}
+assert "last_write_id" in website_cols
 
 # Seed two independent client tenants and one user.
 db.execute("INSERT INTO tenants (id,name,slug) VALUES ('tenant-a','Client A','client-a'),('tenant-b','Client B','client-b')")
