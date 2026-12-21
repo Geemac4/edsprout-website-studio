@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createOrFindCloudflareHostname, getCloudflareHostname,
+  createOrFindCloudflareHostname, getCloudflareHostname, deleteCloudflareHostname,
   lookupCnameTargets, isCloudflareHostnameReady
 } from "../src/cloudflare-saas.js";
 
@@ -97,4 +97,24 @@ test("reads CNAME targets and requires hostname, certificate and DNS to be ready
   assert.equal(isCloudflareHostnameReady(ready, targets, "www.example.com", env.CLOUDFLARE_SAAS_TARGET), true);
   assert.equal(isCloudflareHostnameReady({ ...ready, certificateStatus: "pending" }, targets, "www.example.com", env.CLOUDFLARE_SAAS_TARGET), false);
   assert.equal(isCloudflareHostnameReady(ready, [], "www.example.com", env.CLOUDFLARE_SAAS_TARGET), false);
+});
+
+
+test("deletes a provider hostname through the documented Cloudflare endpoint", async () => {
+  let request;
+  const result = await deleteCloudflareHostname(env, "cf-host-to-remove", async (url, options) => {
+    request = { url: String(url), options };
+    return new Response(JSON.stringify({ success: true, result: { id: "cf-host-to-remove" } }));
+  });
+  assert.equal(request.options.method, "DELETE");
+  assert.match(request.url, /\/zones\/[a-f0-9]{32}\/custom_hostnames\/cf-host-to-remove$/);
+  assert.equal(request.options.headers.authorization, "Bearer " + env.CLOUDFLARE_API_TOKEN);
+  assert.deepEqual(result, { deleted: true, alreadyAbsent: false });
+});
+
+test("treats a provider 404 as an already-completed deletion on retry", async () => {
+  const result = await deleteCloudflareHostname(env, "cf-host-gone", async () =>
+    new Response(JSON.stringify({ success: false, result: null, errors: [{ code: 7003, message: "Not found" }] }), { status: 404 })
+  );
+  assert.deepEqual(result, { deleted: true, alreadyAbsent: true });
 });
