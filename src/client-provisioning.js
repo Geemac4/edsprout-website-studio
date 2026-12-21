@@ -31,10 +31,10 @@ function makeUnsharedPassword() {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-async function findOrCreateAuthUser(auth, email, displayName) {
+async function findOrCreateAuthUser(db, auth, email, displayName) {
   // Direct D1 lookup also makes retries safe if Better Auth created the login
   // but the EdSprout application records were not committed on the first try.
-  const existing = await auth.options.database.prepare(
+  const existing = await db.prepare(
     "SELECT id, email, name FROM auth_users WHERE lower(trim(email)) = ? LIMIT 1"
   ).bind(email).first();
 
@@ -55,7 +55,7 @@ async function findOrCreateAuthUser(auth, email, displayName) {
   return user;
 }
 
-export async function provisionClientWorkspace(db, auth, input, operatorUserId) {
+export async function provisionClientWorkspace(db, auth, input, operatorUserId, appBaseUrl) {
   const validated = validateClientProvisioningInput(input);
   if (validated.error) return { status: 400, body: { error: "INVALID_INPUT", message: validated.error } };
   if (!db || !auth?.api || typeof auth.api.createUser !== "function" ||
@@ -80,7 +80,7 @@ export async function provisionClientWorkspace(db, auth, input, operatorUserId) 
 
   let authUser;
   try {
-    authUser = await findOrCreateAuthUser(auth, data.email, data.displayName);
+    authUser = await findOrCreateAuthUser(db, auth, data.email, data.displayName);
   } catch (error) {
     // Do not disclose Better Auth internals or provider/database messages.
     console.error("EdSprout client identity provisioning failed.");
@@ -121,7 +121,7 @@ export async function provisionClientWorkspace(db, auth, input, operatorUserId) 
     await auth.api.sendVerificationEmail({
       body: {
         email: data.email,
-        callbackURL: new URL("/?verified=1", auth.options.baseURL).toString()
+        callbackURL: new URL("/?verified=1", appBaseUrl).toString()
       }
     });
     verificationRequested = true;
