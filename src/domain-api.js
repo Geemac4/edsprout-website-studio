@@ -43,7 +43,7 @@ function safeDomain(row, includeProviderDetails = false) {
 
 export async function listWebsiteDomains(db, tenantId, websiteId, includeProviderDetails = false) {
   const rows = await db.prepare(
-    "SELECT id, hostname, status, certificate_status, is_primary, created_at, verified_at, activated_at, provider_hostname_id, provider_hostname_status, provider_validation_json, provider_ownership_json, provider_cname_target FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status <> 'removed' ORDER BY created_at DESC"
+    "SELECT id, hostname, status, certificate_status, is_primary, created_at, verified_at, activated_at, provider_hostname_id, provider_hostname_status, provider_validation_json, provider_ownership_json, provider_cname_target, removal_requested_at FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status <> 'removed' ORDER BY created_at DESC"
   ).bind(tenantId, websiteId).all();
   return (rows.results ?? []).map(row => safeDomain(row, includeProviderDetails));
 }
@@ -204,9 +204,9 @@ export async function removeWebsiteDomain(db, env, input, fetcher = fetch) {
 
 export async function provisionCloudflareDomain(db, env, input, fetcher = fetch) {
   const row = await db.prepare(
-    "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
+    "SELECT id, hostname, status, provider_hostname_id, removal_requested_at FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
   ).bind(input.domainId, input.tenantId, input.websiteId).first();
-  if (!row || row.status !== "pending_provider") {
+  if (!row || row.removal_requested_at || row.status !== "pending_provider") {
     return { response: errorResponse(409, "DOMAIN_NOT_READY_FOR_PROVIDER", "Verify domain ownership before starting hosting setup.") };
   }
   const provider = row.provider_hostname_id
@@ -240,7 +240,7 @@ export async function refreshCloudflareDomain(db, env, input, fetcher = fetch) {
   const row = await db.prepare(
     "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
   ).bind(input.domainId, input.tenantId, input.websiteId).first();
-  if (!row || !row.provider_hostname_id || !["pending_provider", "active", "failed"].includes(row.status)) {
+  if (!row || row.removal_requested_at || !row.provider_hostname_id || !["pending_provider", "active", "failed"].includes(row.status)) {
     return { response: errorResponse(409, "DOMAIN_PROVIDER_NOT_STARTED", "Hosting setup has not been started for this domain yet.") };
   }
 
