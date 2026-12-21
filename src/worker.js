@@ -8,6 +8,7 @@ import { getWebsitePreview } from "./preview.js";
 import { provisionClientWorkspace } from "./client-provisioning.js";
 import { prepareWebsiteRelease, listWebsiteReleases, activateWebsiteRelease } from "./publishing.js";
 import { servePublicWebsite, servePublicReleaseMedia } from "./public-site.js";
+import { isCloudflareConfigured } from "./cloudflare-saas.js";
 import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnverifiedWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain } from "./domain-api.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
@@ -151,7 +152,7 @@ export default {
         const website = await env.DB.prepare("SELECT id FROM websites WHERE tenant_id = ? AND id = ?").bind(tenantId, websiteId).first();
         if (!website) return errorResponse(404, "WEBSITE_NOT_FOUND", "Website not found.");
         if (request.method === "GET" && !domainId) {
-          return json({ domains: await listWebsiteDomains(env.DB, tenantId, websiteId, ["owner", "admin"].includes(membership.role)), providerSetupAvailable: Boolean(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_SAAS_TARGET) });
+          return json({ domains: await listWebsiteDomains(env.DB, tenantId, websiteId, ["owner", "admin"].includes(membership.role)), providerSetupAvailable: isCloudflareConfigured(env) });
         }
         if (!["owner", "admin"].includes(membership.role)) {
           return errorResponse(403, "FORBIDDEN", "Only workspace owners and administrators can manage website domains.");
