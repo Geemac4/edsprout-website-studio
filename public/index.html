@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c32">
+  <meta name="description" content="EdSprout Website Studio. A simple, secure workspace for managing business websites.">
+  <title>EdSprout Website Studio</title>
+  <link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="EdSprout Website Studio home">
+        <span class="brand-mark">E</span>
+        <span><strong>EdSprout</strong><small>WEBSITE STUDIO</small></span>
+      </a>
+      <div class="side-label">WORKSPACE</div>
+      <nav aria-label="Main navigation">
+        <a class="nav-link active" href="#overview" aria-current="page"><span>▦</span> Overview</a>
+        <a class="nav-link" href="#websites"><span>▣</span> My websites</a>
+        <a class="nav-link" href="#content"><span>✎</span> Content editor</a>
+        <a class="nav-link" href="#media"><span>▧</span> Media library</a>
+        <a class="nav-link" href="#settings"><span>⚙</span> Settings</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><strong>Need a hand?</strong><p>EdSprout support is here to help you grow online.</p><a href="mailto:edsproutng@gmail.com">Contact support ↗</a></div>
+        <div class="sidebar-foot">WE GROW SCHOOLS. WE GROW LEADERS. WE GROW PEOPLE.</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">E</span><strong>EdSprout Studio</strong></div>
+        <div class="crumb">EdSprout <span>/</span> Website Studio</div>
+        <div class="top-actions"><span class="secure-dot"></span><span>Secure workspace</span><div class="avatar">ES</div></div>
+      </header>
+
+      <section class="welcome" id="overview">
+        <div>
+          <p class="eyebrow">YOUR DIGITAL WORKSPACE</p>
+          <h1>Make your website work for your business.</h1>
+          <p class="intro">Manage your business information, products, images and website content in one place.</p>
+        </div>
+        <div class="welcome-art" aria-hidden="true"><span class="art-circle"></span><span class="art-leaf">✳</span><span class="art-line"></span></div>
+      </section>
+
+      <section class="notice" id="auth-notice" role="status">
+        <div class="notice-icon">i</div>
+        <div><strong>Your workspace is being prepared.</strong><p>Secure sign-in is not connected yet. Your website data will appear here after your EdSprout account is activated.</p></div>
+      </section>
+
+      <section class="section-head" id="websites"><div><p class="eyebrow">WORKSPACE OVERVIEW</p><h2>Your websites</h2></div><span class="muted">Client workspace preview</span></section>
+      <div class="empty-card">
+        <div class="empty-illustration"><span class="browser-top"><i></i><i></i><i></i></span><span class="browser-body"><b></b><i></i><i></i><em></em></span></div>
+        <h3>Your websites will appear here</h3>
+        <p>Once your account is activated, you can manage each website from this space. Only websites assigned to your account will be shown.</p>
+      </div>
+
+      <section class="quick-grid" aria-label="Workspace tools">
+        <article class="tool-card"><span class="tool-icon green">✎</span><div><h3>Content editor</h3><p>Update your business details, pages and services.</p></div><span class="coming">COMING SOON</span></article>
+        <article class="tool-card"><span class="tool-icon gold">▧</span><div><h3>Media library</h3><p>Organise your logo, photos and website images.</p></div><span class="coming">COMING SOON</span></article>
+        <article class="tool-card"><span class="tool-icon blue">⚙</span><div><h3>Website settings</h3><p>Manage your website preferences and access.</p></div><span class="coming">COMING SOON</span></article>
+      </section>
+
+      <footer class="footer"><span>© <span id="year"></span> EdSprout Website Studio</span><span>Built to help businesses grow.</span></footer>
+    </main>
+  </div>
+  <script src="/studio.js" defer></script>
+</body>
+</html>
