@@ -137,3 +137,29 @@ test("does not activate a release when a referenced image is missing from storag
     error => error.code === "RELEASE_ASSET_MISSING"
   );
 });
+
+
+test("restores a superseded release and records a restore audit event", async () => {
+  let batchStatements = [];
+  const db = {
+    prepare(sql) {
+      return { bind(...args) {
+        return {
+          first: async () => sql.includes("SELECT r.id, r.release_number")
+            ? { id: "release-old", release_number: 1, content_version: 2, snapshot_json: JSON.stringify({ site: { businessName: "Older version" } }), status: "superseded", current_release_id: "release-new", name: "Example" }
+            : null,
+          all: async () => ({ results: [] }),
+          sql, args
+        };
+      }};
+    },
+    batch: async statements => {
+      batchStatements = statements;
+      return statements.map(() => ({ success: true, meta: { changes: 1 } }));
+    }
+  };
+  const result = await activateWebsiteRelease(db, null, { tenantId: "tenant-a", websiteId: "site-a", releaseId: "release-old", userId: "user-a" });
+  assert.equal(result.restored, true);
+  assert.match(batchStatements[0].sql, /status IN \\('prepared','superseded'\\)/);
+  assert.equal(batchStatements[3].args[3], "release.restored");
+});
