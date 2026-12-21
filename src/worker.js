@@ -20,7 +20,7 @@ export default {
       }
 
       // Public release assets and active customer hostnames are resolved before the dashboard fallback.
-      const publicMediaMatch = url.pathname.match(/^\\/__edsprout\\/media\\/([a-zA-Z0-9_-]+)\\/([a-zA-Z0-9_-]+)$/);
+      const publicMediaMatch = url.pathname.match(/^[/]__edsprout[/]media[/]([a-zA-Z0-9_-]+)[/]([a-zA-Z0-9_-]+)$/);
       if (publicMediaMatch) return await servePublicReleaseMedia(request, env, publicMediaMatch[1], publicMediaMatch[2]);
       if (request.method === "GET" && env.DB) {
         const publicSite = await servePublicWebsite(request, env);
@@ -158,7 +158,7 @@ export default {
           return json({ prepared: true, release, public: false }, 201);
         }
       }
-      const activateMatch = url.pathname.match(/^\\/api\\/workspaces\\/([a-zA-Z0-9_-]+)\\/websites\\/([a-zA-Z0-9_-]+)\\/releases\\/([a-zA-Z0-9_-]+)\\/activate$/);
+      const activateMatch = url.pathname.match(/^[/]api[/]workspaces[/]([a-zA-Z0-9_-]+)[/]websites[/]([a-zA-Z0-9_-]+)[/]releases[/]([a-zA-Z0-9_-]+)[/]activate$/);
       if (activateMatch && request.method === "POST") {
         const [, tenantId, websiteId, releaseId] = activateMatch;
         const membership = await getMembership(env.DB, tenantId, identity.userId);
