@@ -88,3 +88,72 @@ test("media upload route fails closed until private R2 storage is bound", async 
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error.code, "MEDIA_NOT_CONFIGURED");
 });
+
+
+function platformAdminGateEnv(isOperator) {
+  let adminHandlerCalled = false;
+  const env = {
+    AUTH: {
+      api: {
+        getSession: async () => ({
+          user: { id: "auth-staff-1", email: "staff@edsprout.test", emailVerified: true }
+        })
+      },
+      handler: async () => {
+        adminHandlerCalled = true;
+        return new Response(JSON.stringify({ accepted: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" }
+        });
+      }
+    },
+    DB: {
+      prepare(sql) {
+        return {
+          bind() {
+            return {
+              first: async () => {
+                if (sql.includes("SELECT id, email FROM users")) {
+                  return { id: "eds-staff-1", email: "staff@edsprout.test" };
+                }
+                if (sql.includes("SELECT 1 AS allowed FROM platform_operators")) {
+                  return isOperator ? { allowed: 1 } : null;
+                }
+                return null;
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+  return { env, wasAdminHandlerCalled: () => adminHandlerCalled };
+}
+
+test("Better Auth admin routes are hidden from authenticated non-operators", async () => {
+  const fixture = platformAdminGateEnv(false);
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/auth/admin/create-user", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "client@example.test" })
+    }),
+    fixture.env
+  );
+  assert.equal(response.status, 404);
+  assert.equal(fixture.wasAdminHandlerCalled(), false);
+});
+
+test("Better Auth admin routes pass the EdSprout platform-operator gate", async () => {
+  const fixture = platformAdminGateEnv(true);
+  const response = await worker.fetch(
+    new Request("https://studio.example/api/auth/admin/create-user", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "client@example.test" })
+    }),
+    fixture.env
+  );
+  assert.equal(response.status, 200);
+  assert.equal(fixture.wasAdminHandlerCalled(), true);
+});
