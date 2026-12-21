@@ -54,7 +54,7 @@ No production D1 database, R2 bucket, Cloudflare SaaS zone, API token, verified 
 
 ## Deployment sequence
 
-1. Complete the pre-deployment review and CI checks.
+1. Complete the pre-deployment review and CI checks. Use [the staging acceptance checklist](docs/staging-acceptance-checklist.md) as the end-to-end test record.
 2. Confirm the EdSprout-owned domain that will host the dashboard and customer subdomains.
 3. Create Cloudflare D1 and private R2 resources.
 4. Configure the Cloudflare SaaS zone, fallback origin and customer CNAME target.
