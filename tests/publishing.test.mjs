@@ -27,7 +27,7 @@ test("prepares a numbered immutable release snapshot and audit entry", async () 
         return {
           first: async () => {
             if (sql.includes("SELECT id, status, content_version")) return { id: "site-a", status: "draft", content_version: 4, current_release_id: null };
-            if (sql.includes("COALESCE(MAX(release_number)")) return { latest: 2 };
+            if (sql.includes("SELECT release_number FROM website_releases WHERE id = ?")) return { release_number: 3 };
             return null;
           },
           all: async () => ({ results: rows }),
@@ -48,6 +48,8 @@ test("prepares a numbered immutable release snapshot and audit entry", async () 
   assert.equal(result.status, "prepared");
   assert.equal(calls.length, 1);
   assert.match(calls[0][0].sql, /INSERT INTO website_releases/);
+  assert.match(calls[0][0].sql, /COALESCE\(\(SELECT MAX\(release_number\)/);
+  assert.equal(calls[0][0].args.includes(3), false);
   assert.match(calls[0][1].sql, /release\.prepared/);
 });
 
@@ -78,7 +80,7 @@ test("preparing a release captures its referenced images in an immutable manifes
         return {
           first: async () => {
             if (sql.includes("SELECT id, status, content_version")) return { id: "site-a", status: "draft", content_version: 4 };
-            if (sql.includes("COALESCE(MAX(release_number)")) return { latest: 0 };
+            if (sql.includes("SELECT release_number FROM website_releases WHERE id = ?")) return { release_number: 1 };
             return null;
           },
           all: async () => sql.includes("FROM media_assets") ? { results: assetRows } : { results: imageRows },
