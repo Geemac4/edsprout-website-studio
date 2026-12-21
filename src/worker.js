@@ -9,7 +9,7 @@ import { provisionClientWorkspace } from "./client-provisioning.js";
 import { prepareWebsiteRelease, listWebsiteReleases, activateWebsiteRelease } from "./publishing.js";
 import { servePublicWebsite, servePublicReleaseMedia } from "./public-site.js";
 import { isCloudflareConfigured } from "./cloudflare-saas.js";
-import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnverifiedWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain } from "./domain-api.js";
+import { listWebsiteDomains, addWebsiteDomain, verifyWebsiteDomain, removeUnverifiedWebsiteDomain, removeWebsiteDomain, provisionCloudflareDomain, refreshCloudflareDomain } from "./domain-api.js";
 
 const validSlug = value => typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 60;
 
@@ -193,7 +193,7 @@ export default {
           return json(result);
         }
         if (request.method === "DELETE" && domainId && !verifyAction) {
-          const result = await removeUnverifiedWebsiteDomain(env.DB, { tenantId, websiteId, domainId, userId: identity.userId });
+          const result = await removeWebsiteDomain(env.DB, env, { tenantId, websiteId, domainId, userId: identity.userId });
           if (result.response) return result.response;
           return json(result);
         }
