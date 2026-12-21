@@ -1,6 +1,6 @@
 # API contract (initial)
 
-All protected routes require a valid session accepted by the configured identity integration. Responses are JSON and use no-store caching.
+All protected routes require a valid session accepted by the configured identity integration, including a server-validated verified email claim. Responses are JSON and use no-store caching.
 
 ## Health
 - GET /health: public liveness response.
