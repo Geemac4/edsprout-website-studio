@@ -253,6 +253,113 @@ const loginForm = document.getElementById("login-form");
 const loginStatus = document.getElementById("login-status");
 const loginSubmit = document.getElementById("login-submit");
 const signOutButton = document.getElementById("sign-out");
+const forgotPasswordOpen = document.getElementById("forgot-password-open");
+const forgotPasswordForm = document.getElementById("forgot-password-form");
+const forgotPasswordStatus = document.getElementById("forgot-password-status");
+const forgotPasswordSubmit = document.getElementById("forgot-password-submit");
+const backToLogin = document.getElementById("back-to-login");
+const resetPasswordForm = document.getElementById("reset-password-form");
+const resetPasswordStatus = document.getElementById("reset-password-status");
+const resetPasswordSubmit = document.getElementById("reset-password-submit");
+const resetPasswordToken = new URLSearchParams(window.location.search).get("token");
+
+if (forgotPasswordOpen) {
+  forgotPasswordOpen.addEventListener("click", () => {
+    if (loginForm) loginForm.hidden = true;
+    forgotPasswordForm.hidden = false;
+    if (forgotPasswordStatus) forgotPasswordStatus.textContent = "";
+  });
+}
+
+if (backToLogin) {
+  backToLogin.addEventListener("click", () => {
+    forgotPasswordForm.hidden = true;
+    if (loginForm) loginForm.hidden = false;
+    if (loginStatus) loginStatus.textContent = "";
+  });
+}
+
+if (forgotPasswordForm) {
+  forgotPasswordForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const email = String(new FormData(forgotPasswordForm).get("email") || "").trim();
+    if (!email) return;
+    forgotPasswordSubmit.disabled = true;
+    forgotPasswordStatus.textContent = "Requesting a secure reset link…";
+    try {
+      const response = await fetch("/api/auth/request-password-reset", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          redirectTo: `${window.location.origin}/?reset-password=1`
+        })
+      });
+      if (!response.ok) throw new Error("Password reset is not available right now.");
+      forgotPasswordForm.reset();
+      forgotPasswordStatus.textContent = "If an account matches that email, a password reset link will be sent. Check your inbox.";
+    } catch (error) {
+      forgotPasswordStatus.textContent = error.message || "We could not send the reset link. Please try again.";
+    } finally {
+      forgotPasswordSubmit.disabled = false;
+    }
+  });
+}
+
+if (resetPasswordToken && resetPasswordForm) {
+  if (loginForm) loginForm.hidden = true;
+  if (forgotPasswordOpen) forgotPasswordOpen.hidden = true;
+  resetPasswordForm.hidden = false;
+  const heading = document.getElementById("login-heading");
+  if (heading) heading.textContent = "Choose a new password";
+  const intro = document.querySelector("#login-panel > div > p:last-child");
+  if (intro) intro.textContent = "Choose a strong password to secure your EdSprout workspace.";
+}
+
+if (resetPasswordForm) {
+  resetPasswordForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = new FormData(resetPasswordForm);
+    const password = String(form.get("password") || "");
+    const confirmation = String(form.get("confirmPassword") || "");
+    if (password.length < 12) {
+      resetPasswordStatus.textContent = "Use at least 12 characters for your new password.";
+      return;
+    }
+    if (password !== confirmation) {
+      resetPasswordStatus.textContent = "The two passwords do not match.";
+      return;
+    }
+    resetPasswordSubmit.disabled = true;
+    resetPasswordStatus.textContent = "Updating your password securely…";
+    try {
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword: password, token: resetPasswordToken })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "This reset link is invalid or has expired. Request a new one.");
+      resetPasswordForm.reset();
+      resetPasswordForm.hidden = true;
+      if (loginForm) loginForm.hidden = false;
+      if (forgotPasswordOpen) forgotPasswordOpen.hidden = false;
+      const heading = document.getElementById("login-heading");
+      if (heading) heading.textContent = "Sign in to your workspace";
+      const intro = document.querySelector("#login-panel > div > p:last-child");
+      if (intro) intro.textContent = "Use the email address and password provided by EdSprout.";
+      window.history.replaceState(null, "", window.location.pathname);
+      if (loginStatus) loginStatus.textContent = "Your password has been updated. You can now sign in.";
+    } catch (error) {
+      resetPasswordStatus.textContent = error.message || "We could not update your password. Please try again.";
+    } finally {
+      resetPasswordSubmit.disabled = false;
+    }
+  });
+}
+
 
 if (loginForm) {
   loginForm.addEventListener("submit", async event => {
