@@ -64,7 +64,9 @@ test("upload stores a verified image under a server-generated key and writes aud
   assert.equal(body.uploaded, true);
   assert.equal(f.objects.size, 1);
   const [key] = f.objects.keys();
-  assert.match(key, /^tenant\\/tenant-a\\/website\\/site-a\\/[0-9a-f-]{36}$/);
+  assert.ok(key.startsWith("tenant/tenant-a/website/site-a/"));
+  assert.equal(key.split("/").length, 5);
+  assert.match(key.split("/").at(-1), /^[0-9a-f-]{36}$/);
   assert.ok(f.queries.some(q => q.sql.includes("INSERT INTO media_assets")));
   assert.ok(f.queries.some(q => q.sql.includes("media.uploaded")));
 });
