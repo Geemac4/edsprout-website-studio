@@ -345,3 +345,14 @@ test("a domain marked for removal cannot be reactivated by a concurrent refresh"
   }, async () => { throw new Error("provider must not be called"); });
   assert.equal(result.response.status, 409);
 });
+
+
+test("does not allow client custom domains to claim EdSprout-controlled hostnames", async () => {
+  const result = await addWebsiteDomain({ prepare() { throw new Error("must not write"); } }, {
+    tenantId: "tenant-a", websiteId: "site-a", userId: "owner-a",
+    hostname: "studio.edsprout.test",
+    reservedHostnames: ["edsprout.test", "studio.edsprout.test"]
+  });
+  assert.equal(result.response.status, 400);
+  assert.equal((await result.response.json()).error.code, "EDSPROUT_HOSTNAME_RESERVED");
+});
