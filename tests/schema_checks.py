@@ -134,7 +134,7 @@ except sqlite3.IntegrityError:
 
 
 domain_cols = {row[1] for row in db.execute("PRAGMA table_info(custom_domains)")}
-assert {"tenant_id", "website_id", "hostname", "status", "verification_token_hash", "provider_hostname_id", "certificate_status", "is_primary", "created_by", "verification_expires_at"} <= domain_cols
+assert {"tenant_id", "website_id", "hostname", "status", "verification_token_hash", "provider_hostname_id", "certificate_status", "is_primary", "created_by", "verification_expires_at", "provider_hostname_status", "provider_validation_json", "provider_ownership_json", "provider_cname_target", "provider_checked_at"} <= domain_cols
 
 db.execute("INSERT INTO custom_domains (id,tenant_id,website_id,hostname,verification_token_hash,created_by) VALUES ('domain-a','tenant-a','site-a','www.client-a.example','hash-a','user-a')")
 try:
