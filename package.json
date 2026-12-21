@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:node": "node --check src/auth.js && node --check src/auth-email.js && node --check public/studio.js && node --test tests/*.test.mjs",
+    "test:node": "node --check src/auth.js && node --check src/auth-email.js && node --check src/auth-permissions.js && node --check public/studio.js && node --test tests/*.test.mjs",
     "test:schema": "python tests/schema_checks.py",
     "auth:generate-schema": "auth generate --config ./src/auth-schema.config.js --output ./better-auth-schema.sql --yes"
   },
