@@ -52,6 +52,12 @@ No production D1 database, R2 bucket, Cloudflare SaaS zone, API token, verified 
 - tests/: automated unit, integration-boundary and schema checks.
 - wrangler.toml: Cloudflare Worker configuration template with intentionally unconfigured resource IDs.
 
+## Deployment preflight
+
+Run `npm run preflight` to check the repository's Worker, static asset routing, D1/R2 bindings and ordered migrations. The report also lists live prerequisites that are intentionally not configured yet. Add `-- --strict` to make the command exit unsuccessfully while those deployment blockers remain.
+
+This is an offline repository check only. It does not contact Cloudflare or verify account resources, DNS, certificates, secrets, backups or live routing.
+
 ## Deployment sequence
 
 1. Complete the pre-deployment review and CI checks. Use [the staging acceptance checklist](docs/staging-acceptance-checklist.md) as the end-to-end test record.
