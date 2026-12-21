@@ -1,6 +1,6 @@
 import { errorResponse } from "./http.js";
 import { buildDnsVerificationRecord, normalizeHostname } from "./domain-validation.js";
-import { createOrFindCloudflareHostname, getCloudflareHostname, lookupCnameTargets, isCloudflareHostnameReady } from "./cloudflare-saas.js";
+import { createOrFindCloudflareHostname, getCloudflareHostname, deleteCloudflareHostname, lookupCnameTargets, isCloudflareHostnameReady } from "./cloudflare-saas.js";
 
 const MAX_DOMAINS_PER_WEBSITE = 5;
 const VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -28,6 +28,7 @@ function safeDomain(row, includeProviderDetails = false) {
     certificateStatus: row.certificate_status, isPrimary: Boolean(row.is_primary),
     createdAt: row.created_at, verifiedAt: row.verified_at, activatedAt: row.activated_at,
     providerProvisioned: Boolean(row.provider_hostname_id),
+    removalPending: Boolean(row.removal_requested_at),
     providerHostnameStatus: row.provider_hostname_status ?? null,
     cnameTarget: row.provider_cname_target ?? null
   };
@@ -147,6 +148,60 @@ export async function removeUnverifiedWebsiteDomain(db, input) {
 }
 
 
+export async function removeWebsiteDomain(db, env, input, fetcher = fetch) {
+  const row = await db.prepare(
+    "SELECT id, hostname, status, provider_hostname_id, removal_requested_at FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
+  ).bind(input.domainId, input.tenantId, input.websiteId).first();
+  if (!row) return { response: errorResponse(404, "DOMAIN_NOT_FOUND", "Domain not found.") };
+  if (row.status === "pending_verification" && !row.provider_hostname_id) {
+    return removeUnverifiedWebsiteDomain(db, input);
+  }
+
+  if (!row.provider_hostname_id) {
+    const now = new Date().toISOString();
+    const statements = [
+      db.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'domain.removed', 'custom_domain', ?, ? WHERE EXISTS (SELECT 1 FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id IS NULL AND removal_requested_at IS NULL)")
+        .bind(crypto.randomUUID(), input.tenantId, input.userId, input.domainId, JSON.stringify({ hostname: row.hostname }), input.domainId, input.tenantId, input.websiteId),
+      db.prepare("DELETE FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id IS NULL AND removal_requested_at IS NULL")
+        .bind(input.domainId, input.tenantId, input.websiteId)
+    ];
+    const results = await db.batch(statements);
+    if (results.some(result => !result.success) || results[1]?.meta?.changes !== 1) {
+      return { response: errorResponse(409, "DOMAIN_STATE_CHANGED", "The domain changed while it was being removed. Refresh and try again.") };
+    }
+    return { removed: true };
+  }
+
+  const removalTime = row.removal_requested_at || new Date().toISOString();
+  const claimed = await db.batch([
+    db.prepare("UPDATE custom_domains SET status = 'failed', certificate_status = 'failed', is_primary = 0, removal_requested_at = COALESCE(removal_requested_at, ?) WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND status IN ('pending_provider','active','failed')")
+      .bind(removalTime, input.domainId, input.tenantId, input.websiteId, row.provider_hostname_id),
+    db.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'domain.disconnection_started', 'custom_domain', ?, ? WHERE EXISTS (SELECT 1 FROM custom_domains WHERE id = ? AND provider_hostname_id = ? AND removal_requested_at IS NOT NULL)")
+      .bind(crypto.randomUUID(), input.tenantId, input.userId, input.domainId, JSON.stringify({ hostname: row.hostname }), input.domainId, row.provider_hostname_id)
+  ]);
+  if (claimed.some(result => !result.success) || claimed[0]?.meta?.changes !== 1) {
+    if (!row.removal_requested_at) return { response: errorResponse(409, "DOMAIN_STATE_CHANGED", "The domain changed before disconnection could begin. Refresh and try again.") };
+  }
+
+  try {
+    await deleteCloudflareHostname(env, row.provider_hostname_id, fetcher);
+  } catch {
+    return { response: errorResponse(503, "DOMAIN_CLEANUP_PENDING", "The domain has been taken offline in EdSprout, but the hosting provider has not confirmed removal yet. Retry removal later; the hostname will remain reserved until cleanup succeeds.") };
+  }
+
+  const completed = await db.batch([
+    db.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'domain.removed', 'custom_domain', ?, ? WHERE EXISTS (SELECT 1 FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND removal_requested_at IS NOT NULL)")
+      .bind(crypto.randomUUID(), input.tenantId, input.userId, input.domainId, JSON.stringify({ hostname: row.hostname }), input.domainId, input.tenantId, input.websiteId, row.provider_hostname_id),
+    db.prepare("DELETE FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND removal_requested_at IS NOT NULL")
+      .bind(input.domainId, input.tenantId, input.websiteId, row.provider_hostname_id)
+  ]);
+  if (completed.some(result => !result.success) || completed[1]?.meta?.changes !== 1) {
+    return { response: errorResponse(503, "DOMAIN_CLEANUP_PENDING", "The hosting provider confirmed removal, but EdSprout could not finish its cleanup record. Retry removal to safely complete it.") };
+  }
+  return { removed: true };
+}
+
+
 export async function provisionCloudflareDomain(db, env, input, fetcher = fetch) {
   const row = await db.prepare(
     "SELECT id, hostname, status, provider_hostname_id FROM custom_domains WHERE id = ? AND tenant_id = ? AND website_id = ?"
@@ -196,7 +251,7 @@ export async function refreshCloudflareDomain(db, env, input, fetcher = fetch) {
   const now = new Date().toISOString();
   const nextStatus = ready ? "active" : row.status === "active" ? "failed" : row.status;
   const statements = [
-    db.prepare("UPDATE custom_domains SET status = ?, certificate_status = ?, provider_hostname_status = ?, provider_validation_json = ?, provider_ownership_json = ?, provider_cname_target = ?, provider_checked_at = ?, activated_at = CASE WHEN ? = 'active' THEN COALESCE(activated_at, ?) ELSE activated_at END, is_primary = CASE WHEN ? = 'active' AND NOT EXISTS (SELECT 1 FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND is_primary = 1 AND id <> ?) THEN 1 ELSE is_primary END WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND status IN ('pending_provider','active','failed')")
+    db.prepare("UPDATE custom_domains SET status = ?, certificate_status = ?, provider_hostname_status = ?, provider_validation_json = ?, provider_ownership_json = ?, provider_cname_target = ?, provider_checked_at = ?, activated_at = CASE WHEN ? = 'active' THEN COALESCE(activated_at, ?) ELSE activated_at END, is_primary = CASE WHEN ? = 'active' AND NOT EXISTS (SELECT 1 FROM custom_domains WHERE tenant_id = ? AND website_id = ? AND status = 'active' AND is_primary = 1 AND id <> ?) THEN 1 ELSE is_primary END WHERE id = ? AND tenant_id = ? AND website_id = ? AND provider_hostname_id = ? AND status IN ('pending_provider','active','failed') AND removal_requested_at IS NULL")
       .bind(nextStatus, provider.certificateStatus, provider.hostnameStatus, JSON.stringify(provider.validationRecords), provider.ownershipVerification ? JSON.stringify(provider.ownershipVerification) : null, provider.cname.value, now, nextStatus, now, nextStatus, input.tenantId, input.websiteId, input.domainId, input.domainId, input.tenantId, input.websiteId, row.provider_hostname_id),
     db.prepare("INSERT INTO audit_events (id, tenant_id, actor_user_id, action, resource_type, resource_id, metadata_json) SELECT ?, ?, ?, 'domain.activated', 'custom_domain', ?, ? WHERE EXISTS (SELECT 1 FROM custom_domains WHERE id = ? AND status = 'active' AND activated_at = ?)")
       .bind(crypto.randomUUID(), input.tenantId, input.userId, input.domainId, JSON.stringify({ hostname: row.hostname }), input.domainId, now)
