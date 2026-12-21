@@ -92,7 +92,7 @@ export async function lookupTxtRecords(name, fetcher = fetch) {
   const body = await response.json();
   if (body.Status !== 0) return [];
   return (body.Answer ?? []).filter(answer => answer.type === 16).map(answer =>
-    String(answer.data ?? "").replace(/^"|"$/g, "").replace(/"\\s*"/g, "")
+    String(answer.data ?? "").replace(/^"|"$/g, "").replace(/"\s*"/g, "")
   );
 }
 
