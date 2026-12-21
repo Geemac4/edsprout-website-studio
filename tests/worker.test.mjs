@@ -450,3 +450,64 @@ test("platform API JSON responses include browser security headers", async () =>
   assert.equal(response.headers.get("x-frame-options"), "DENY");
   assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
 });
+
+
+function publicWebsiteEnv() {
+  const snapshot = {
+    site: { businessName: "Public Test Business", tagline: "A safe test website" },
+    theme: { primary: "#123456" }
+  };
+  return {
+    APP_BASE_URL: "https://studio.example",
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            return {
+              first: async () => {
+                if (sql.includes("FROM custom_domains")) return {
+                  id: "domain-1", tenant_id: "tenant-1", name: "Public Test Business",
+                  status: "published", current_release_id: "release-1",
+                  snapshot_json: JSON.stringify(snapshot)
+                };
+                if (sql.includes("FROM website_release_assets")) return {
+                  storage_key: "tenant/tenant-1/website/site-1/public-test",
+                  mime_type: "image/png"
+                };
+                return null;
+              }
+            };
+          }
+        };
+      }
+    },
+    MEDIA: {
+      get: async () => ({ body: new Blob([Uint8Array.from([1, 2, 3])]).stream() })
+    }
+  };
+}
+
+test("published customer websites receive browser security headers", async () => {
+  const response = await worker.fetch(
+    new Request("https://www.customer.example/"),
+    publicWebsiteEnv()
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+  assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+  assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
+});
+
+test("published customer media receives browser security headers", async () => {
+  const response = await worker.fetch(
+    new Request("https://www.customer.example/__edsprout/media/release-1/asset-1"),
+    publicWebsiteEnv()
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+  assert.equal(response.headers.get("strict-transport-security"), "max-age=31536000");
+});
