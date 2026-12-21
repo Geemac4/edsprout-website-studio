@@ -251,3 +251,49 @@ test("editors and owners can prepare a numbered release but it remains private",
   assert.equal(body.release.releaseNumber, 2);
   assert.equal(body.public, false);
 });
+
+
+function activationRouteEnv(role = "owner") {
+  return {
+    AUTH: { api: { getSession: async () => ({
+      user: { id: "auth-client-1", email: "client@example.test", emailVerified: true }
+    }) } },
+    DB: {
+      prepare(sql) {
+        return { bind() {
+          return {
+            first: async () => {
+              if (sql.includes("SELECT id, email FROM users")) return { id: "client-1", email: "client@example.test" };
+              if (sql.includes("SELECT m.role")) return { role };
+              if (sql.includes("SELECT r.id, r.release_number")) return {
+                id: "release-1", release_number: 1, content_version: 1,
+                snapshot_json: JSON.stringify({ site: { businessName: "Example" } }),
+                status: "prepared", current_release_id: null, name: "Example"
+              };
+              return null;
+            },
+            all: async () => ({ results: [] })
+          };
+        }};
+      },
+      batch: async statements => statements.map(() => ({ success: true, meta: { changes: 1 } }))
+    },
+    MEDIA: { head: async () => null }
+  };
+}
+
+test("only workspace owners and admins can activate website releases", async () => {
+  const denied = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/releases/release-1/activate", { method: "POST" }),
+    activationRouteEnv("editor")
+  );
+  assert.equal(denied.status, 403);
+  const allowed = await worker.fetch(
+    new Request("https://studio.example/api/workspaces/tenant-a/websites/site-1/releases/release-1/activate", { method: "POST" }),
+    activationRouteEnv("owner")
+  );
+  assert.equal(allowed.status, 200);
+  const body = await allowed.json();
+  assert.equal(body.activated, true);
+  assert.equal(body.public, true);
+});
